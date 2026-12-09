@@ -23,8 +23,6 @@ class Flow(StatesGroup):
     onboarding = State()
     pain = State()
     quick_set = State()
-    wellbeing = State()
-    note = State()
     setting = State()
     today = State()
     exercise_goal = State()

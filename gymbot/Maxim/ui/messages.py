@@ -99,16 +99,8 @@ async def text_input(message: Message, state: FSMContext, store, content):
                 )
         elif not store.user(uid):
             await message.answer("Начни с анкеты: /start")
-        elif current == Flow.quick_set.state:
-            await fast_input(store, content, message, uid, state, text)
-        elif current == Flow.exercise_goal.state:
-            await save_target(store, content, message, uid, state, data)
         elif current in {Flow.leaderboard_nick.state, Flow.leaderboard_weight.state}:
             await board_input(store, content, message, uid, state, current, data)
-        elif current == Flow.note.state:
-            if not text or len(text) > 500:
-                raise ValueError("Заметка — текст до 500 символов. Можно нажать «Пропустить».")
-            await finish(store, content, message, uid, state, text)
         elif current == Flow.setting.state:
             field = data["setting"]
             if field == "weight":
