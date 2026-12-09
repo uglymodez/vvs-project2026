@@ -1,0 +1,1200 @@
+{
+  "A": {
+    "name": "Всё тело · A",
+    "slots": [
+      {
+        "group": "legs",
+        "alternatives": [
+          "squat",
+          "glute_bridge"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "chest",
+        "alternatives": [
+          "bench",
+          "pushup"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "back",
+        "alternatives": [
+          "row",
+          "band_row"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "shoulders",
+        "alternatives": [
+          "shoulder_press",
+          "lateral_raise"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "arms",
+        "alternatives": [
+          "curl",
+          "band_curl"
+        ],
+        "sets": 2,
+        "reps": "10–12"
+      }
+    ]
+  },
+  "B": {
+    "name": "Всё тело · B",
+    "slots": [
+      {
+        "group": "back",
+        "alternatives": [
+          "row",
+          "band_row"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "legs",
+        "alternatives": [
+          "squat",
+          "glute_bridge"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "chest",
+        "alternatives": [
+          "bench",
+          "pushup"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "shoulders",
+        "alternatives": [
+          "lateral_raise",
+          "shoulder_press"
+        ],
+        "sets": 2,
+        "reps": "10–12"
+      },
+      {
+        "group": "arms",
+        "alternatives": [
+          "curl",
+          "band_curl"
+        ],
+        "sets": 2,
+        "reps": "10–12"
+      }
+    ]
+  },
+  "today_A": {
+    "name": "Всё тело · вариант 1",
+    "slots": [
+      {
+        "group": "legs",
+        "alternatives": [
+          "squat",
+          "glute_bridge"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "chest",
+        "alternatives": [
+          "bench",
+          "pushup"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "back",
+        "alternatives": [
+          "row",
+          "band_row"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "shoulders",
+        "alternatives": [
+          "shoulder_press",
+          "lateral_raise"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "arms",
+        "alternatives": [
+          "curl",
+          "band_curl"
+        ],
+        "sets": 2,
+        "reps": "10–12"
+      }
+    ]
+  },
+  "today_B": {
+    "name": "Всё тело · вариант 2",
+    "slots": [
+      {
+        "group": "back",
+        "alternatives": [
+          "row",
+          "band_row"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "legs",
+        "alternatives": [
+          "squat",
+          "glute_bridge"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "chest",
+        "alternatives": [
+          "bench",
+          "pushup"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "shoulders",
+        "alternatives": [
+          "lateral_raise",
+          "shoulder_press"
+        ],
+        "sets": 2,
+        "reps": "10–12"
+      },
+      {
+        "group": "arms",
+        "alternatives": [
+          "curl",
+          "band_curl"
+        ],
+        "sets": 2,
+        "reps": "10–12"
+      }
+    ]
+  },
+  "today_C": {
+    "name": "Всё тело · вариант 3",
+    "slots": [
+      {
+        "group": "legs",
+        "alternatives": [
+          "glute_bridge",
+          "squat"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "chest",
+        "alternatives": [
+          "pushup",
+          "bench"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "back",
+        "alternatives": [
+          "band_row",
+          "row"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "shoulders",
+        "alternatives": [
+          "lateral_raise",
+          "shoulder_press"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "arms",
+        "alternatives": [
+          "band_curl",
+          "curl"
+        ],
+        "sets": 2,
+        "reps": "10–12"
+      }
+    ]
+  },
+  "star_arnold_foundation": {
+    "name": "Арнольд · база для новичка",
+    "slots": [
+      {
+        "group": "legs",
+        "alternatives": [
+          "squat",
+          "glute_bridge"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "chest",
+        "alternatives": [
+          "pushup",
+          "bench"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "back",
+        "alternatives": [
+          "band_row",
+          "row"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "shoulders",
+        "alternatives": [
+          "shoulder_press",
+          "lateral_raise"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "arms",
+        "alternatives": [
+          "band_curl",
+          "curl"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      }
+    ]
+  },
+  "star_arnold_fullbody": {
+    "name": "Арнольд · всё тело",
+    "slots": [
+      {
+        "group": "legs",
+        "alternatives": [
+          "squat",
+          "glute_bridge"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "back",
+        "alternatives": [
+          "row",
+          "band_row"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "chest",
+        "alternatives": [
+          "bench",
+          "pushup"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "arms",
+        "alternatives": [
+          "curl",
+          "band_curl"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "shoulders",
+        "alternatives": [
+          "shoulder_press"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      }
+    ]
+  },
+  "star_hemsworth_tour": {
+    "name": "Крис Хемсворт · всё тело",
+    "slots": [
+      {
+        "group": "back",
+        "alternatives": [
+          "row"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "arms",
+        "alternatives": [
+          "curl"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "legs",
+        "alternatives": [
+          "squat"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "chest",
+        "alternatives": [
+          "bench"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "shoulders",
+        "alternatives": [
+          "shoulder_press"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      }
+    ]
+  },
+  "star_girvan_epic": {
+    "name": "Кэролайн Гирван · силовой круг",
+    "slots": [
+      {
+        "group": "legs",
+        "alternatives": [
+          "squat"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "chest",
+        "alternatives": [
+          "bench"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "back",
+        "alternatives": [
+          "row"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "shoulders",
+        "alternatives": [
+          "shoulder_press"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "chest",
+        "alternatives": [
+          "pushup"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "legs",
+        "alternatives": [
+          "glute_bridge"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      }
+    ]
+  },
+  "star_nippard_minimal": {
+    "name": "Джефф Ниппард · силовая база",
+    "slots": [
+      {
+        "group": "chest",
+        "alternatives": [
+          "bench"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "legs",
+        "alternatives": [
+          "squat"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "back",
+        "alternatives": [
+          "row"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "arms",
+        "alternatives": [
+          "curl"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "shoulders",
+        "alternatives": [
+          "shoulder_press"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      }
+    ]
+  },
+  "star_rock_hercules": {
+    "name": "Скала · силовая тренировка",
+    "slots": [
+      {
+        "group": "back",
+        "alternatives": [
+          "row"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "chest",
+        "alternatives": [
+          "bench"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "legs",
+        "alternatives": [
+          "squat"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "shoulders",
+        "alternatives": [
+          "shoulder_press"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "shoulders",
+        "alternatives": [
+          "lateral_raise"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "arms",
+        "alternatives": [
+          "curl"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      }
+    ]
+  },
+  "star_wicks_strength": {
+    "name": "Джо Уикс · силовая",
+    "slots": [
+      {
+        "group": "shoulders",
+        "alternatives": [
+          "shoulder_press"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "arms",
+        "alternatives": [
+          "curl",
+          "band_curl"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "legs",
+        "alternatives": [
+          "squat",
+          "glute_bridge"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "back",
+        "alternatives": [
+          "row",
+          "band_row"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "chest",
+        "alternatives": [
+          "bench",
+          "pushup"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      }
+    ]
+  },
+  "star_hampton_hybrid": {
+    "name": "Хэмптон Лю · домашняя база",
+    "slots": [
+      {
+        "group": "chest",
+        "alternatives": [
+          "pushup"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "back",
+        "alternatives": [
+          "band_row",
+          "row"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "legs",
+        "alternatives": [
+          "glute_bridge",
+          "squat"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "shoulders",
+        "alternatives": [
+          "shoulder_press"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "arms",
+        "alternatives": [
+          "band_curl",
+          "curl"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      }
+    ]
+  },
+  "star_heria_fullbody": {
+    "name": "Крис Херия · всё тело",
+    "slots": [
+      {
+        "group": "chest",
+        "alternatives": [
+          "pushup"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "legs",
+        "alternatives": [
+          "glute_bridge",
+          "squat"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "back",
+        "alternatives": [
+          "band_row",
+          "row"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "shoulders",
+        "alternatives": [
+          "shoulder_press"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "arms",
+        "alternatives": [
+          "band_curl",
+          "curl"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      }
+    ]
+  },
+  "star_madfit_dumbbells": {
+    "name": "MadFit · всё тело",
+    "slots": [
+      {
+        "group": "legs",
+        "alternatives": [
+          "squat",
+          "glute_bridge"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "back",
+        "alternatives": [
+          "row",
+          "band_row"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "chest",
+        "alternatives": [
+          "bench",
+          "pushup"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "shoulders",
+        "alternatives": [
+          "shoulder_press"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "arms",
+        "alternatives": [
+          "curl",
+          "band_curl"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      }
+    ]
+  },
+  "today_A_new": {
+    "name": "Всё тело · вариант 1",
+    "slots": [
+      {
+        "group": "legs",
+        "alternatives": [
+          "squat",
+          "glute_bridge"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "chest",
+        "alternatives": [
+          "bench",
+          "pushup"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "back",
+        "alternatives": [
+          "row",
+          "band_row"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "shoulders",
+        "alternatives": [
+          "shoulder_press",
+          "lateral_raise"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "arms",
+        "alternatives": [
+          "curl",
+          "band_curl"
+        ],
+        "sets": 2,
+        "reps": "10–12"
+      }
+    ],
+    "load_level": "new"
+  },
+  "today_B_new": {
+    "name": "Всё тело · вариант 2",
+    "slots": [
+      {
+        "group": "back",
+        "alternatives": [
+          "row",
+          "band_row"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "legs",
+        "alternatives": [
+          "squat",
+          "glute_bridge"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "chest",
+        "alternatives": [
+          "bench",
+          "pushup"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "shoulders",
+        "alternatives": [
+          "lateral_raise",
+          "shoulder_press"
+        ],
+        "sets": 2,
+        "reps": "10–12"
+      },
+      {
+        "group": "arms",
+        "alternatives": [
+          "curl",
+          "band_curl"
+        ],
+        "sets": 2,
+        "reps": "10–12"
+      }
+    ],
+    "load_level": "new"
+  },
+  "today_C_new": {
+    "name": "Всё тело · вариант 3",
+    "slots": [
+      {
+        "group": "legs",
+        "alternatives": [
+          "glute_bridge",
+          "squat"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "chest",
+        "alternatives": [
+          "pushup",
+          "bench"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "back",
+        "alternatives": [
+          "band_row",
+          "row"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "shoulders",
+        "alternatives": [
+          "lateral_raise",
+          "shoulder_press"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "arms",
+        "alternatives": [
+          "band_curl",
+          "curl"
+        ],
+        "sets": 2,
+        "reps": "10–12"
+      }
+    ],
+    "load_level": "new"
+  },
+  "today_A_some": {
+    "name": "Всё тело · вариант 1",
+    "slots": [
+      {
+        "group": "legs",
+        "alternatives": [
+          "squat",
+          "glute_bridge"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "chest",
+        "alternatives": [
+          "bench",
+          "pushup"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "back",
+        "alternatives": [
+          "row",
+          "band_row"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "shoulders",
+        "alternatives": [
+          "shoulder_press",
+          "lateral_raise"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "arms",
+        "alternatives": [
+          "curl",
+          "band_curl"
+        ],
+        "sets": 2,
+        "reps": "10–12"
+      }
+    ],
+    "load_level": "some"
+  },
+  "today_B_some": {
+    "name": "Всё тело · вариант 2",
+    "slots": [
+      {
+        "group": "back",
+        "alternatives": [
+          "row",
+          "band_row"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "legs",
+        "alternatives": [
+          "squat",
+          "glute_bridge"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "chest",
+        "alternatives": [
+          "bench",
+          "pushup"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "shoulders",
+        "alternatives": [
+          "lateral_raise",
+          "shoulder_press"
+        ],
+        "sets": 2,
+        "reps": "10–12"
+      },
+      {
+        "group": "arms",
+        "alternatives": [
+          "curl",
+          "band_curl"
+        ],
+        "sets": 2,
+        "reps": "10–12"
+      }
+    ],
+    "load_level": "some"
+  },
+  "today_C_some": {
+    "name": "Всё тело · вариант 3",
+    "slots": [
+      {
+        "group": "legs",
+        "alternatives": [
+          "glute_bridge",
+          "squat"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "chest",
+        "alternatives": [
+          "pushup",
+          "bench"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "back",
+        "alternatives": [
+          "band_row",
+          "row"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "shoulders",
+        "alternatives": [
+          "lateral_raise",
+          "shoulder_press"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "arms",
+        "alternatives": [
+          "band_curl",
+          "curl"
+        ],
+        "sets": 2,
+        "reps": "10–12"
+      }
+    ],
+    "load_level": "some"
+  },
+  "today_A_advanced": {
+    "name": "Всё тело · вариант 1",
+    "slots": [
+      {
+        "group": "legs",
+        "alternatives": [
+          "squat",
+          "glute_bridge"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "chest",
+        "alternatives": [
+          "bench",
+          "pushup"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "back",
+        "alternatives": [
+          "row",
+          "band_row"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "shoulders",
+        "alternatives": [
+          "shoulder_press",
+          "lateral_raise"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "arms",
+        "alternatives": [
+          "curl",
+          "band_curl"
+        ],
+        "sets": 2,
+        "reps": "10–12"
+      }
+    ],
+    "load_level": "advanced"
+  },
+  "today_B_advanced": {
+    "name": "Всё тело · вариант 2",
+    "slots": [
+      {
+        "group": "back",
+        "alternatives": [
+          "row",
+          "band_row"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "legs",
+        "alternatives": [
+          "squat",
+          "glute_bridge"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "chest",
+        "alternatives": [
+          "bench",
+          "pushup"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "shoulders",
+        "alternatives": [
+          "lateral_raise",
+          "shoulder_press"
+        ],
+        "sets": 2,
+        "reps": "10–12"
+      },
+      {
+        "group": "arms",
+        "alternatives": [
+          "curl",
+          "band_curl"
+        ],
+        "sets": 2,
+        "reps": "10–12"
+      }
+    ],
+    "load_level": "advanced"
+  },
+  "today_C_advanced": {
+    "name": "Всё тело · вариант 3",
+    "slots": [
+      {
+        "group": "legs",
+        "alternatives": [
+          "glute_bridge",
+          "squat"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "chest",
+        "alternatives": [
+          "pushup",
+          "bench"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "back",
+        "alternatives": [
+          "band_row",
+          "row"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "shoulders",
+        "alternatives": [
+          "lateral_raise",
+          "shoulder_press"
+        ],
+        "sets": 2,
+        "reps": "8–12"
+      },
+      {
+        "group": "arms",
+        "alternatives": [
+          "band_curl",
+          "curl"
+        ],
+        "sets": 2,
+        "reps": "10–12"
+      }
+    ],
+    "load_level": "advanced"
+  }
+}

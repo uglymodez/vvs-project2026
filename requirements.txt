@@ -1,0 +1,4 @@
+aiogram[proxy]==3.31.0
+Pillow==12.3.0
+python-dotenv==1.2.4
+tzdata>=2025.2
