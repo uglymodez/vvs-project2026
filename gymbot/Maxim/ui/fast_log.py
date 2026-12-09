@@ -33,10 +33,11 @@ async def fast_action(store, content, message, uid, state, action):
             raise ValueError("Сначала введи первый подход.")
         await save_fast(store, content, message, uid, state, data["last_weight"], data["last_reps"])
         return
-    key = action.removeprefix("fast:")
+    key = action.split(":", 1)[1]
     if key not in content.exercises:
         raise ValueError("Упражнение не найдено.")
-    ex, user = content.exercises[key], store.user(uid)
+    ex = content.exercises[key]
+    user = store.user(uid)
     if not exercise_available(ex, user["location"], user["pain"]):
         raise ValueError("Упражнение недоступно с учётом места и ограничений.")
     workout = store.active(uid) or store.start_workout(uid, plan(store, content, uid)[0])
@@ -77,7 +78,9 @@ async def fast_action(store, content, message, uid, state, action):
 
 async def fast_input(store, content, message, uid, state, text):
     data = await state.get_data()
-    weight, reps = parse_set(text, content.exercises[data["exercise"]]["uses_weight"])
+    values = parse_set(text, content.exercises[data["exercise"]]["uses_weight"])
+    weight = values[0]
+    reps = values[1]
     await save_fast(
         store, content, message, uid, state, weight, reps, submission_key=f"msg:{uid}:{message.message_id}"
     )
@@ -100,13 +103,18 @@ async def save_fast(store, content, message, uid, state, weight, reps, submissio
     details = f"<b>{escape(ex['name'])}</b>\n{weight:g} кг × {reps} · подход №{count}"
     if result["epley"] is not None:
         details += f"\nРасчётный 1RM: {result['epley']:.1f} кг"
+        details += f" · Бржицки: {result['brzycki']:.1f} кг"
+        details += f"\nОтносительная сила: {result['epley'] / store.user(uid)['weight']:.2f} веса тела"
+        if result["pr"]:
+            details += "\n" + content.say("pr")
+    details += f"\nОтдых: {ex['rest_seconds']} секунд."
     if result["reached_goal"]:
         details += "\n🎯 Личная цель выполнена!"
     await message.answer(
         screen(
             "✅ ПОДХОД ЗАПИСАН",
             details,
-            "Отправь следующий вес и повторы сообщением или повтори одним нажатием.",
+            "Отправь следующий подход сообщением или нажми «Повторить».",
         ),
         reply_markup=keyboard(
             [

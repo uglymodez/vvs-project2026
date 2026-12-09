@@ -19,7 +19,7 @@ from gymbot.robert.ui.targets import save_target
 from .common import Flow, numeric, screen
 from .fast_log import fast_input
 from .navigation import delete_screen, help_screen, menu, settings
-from .workout import confirm_set, finish, reps_screen
+from .workout import finish
 
 
 async def start(message: Message, state: FSMContext, command: CommandObject, store, content):
@@ -76,7 +76,8 @@ async def commands(message: Message, state: FSMContext, command: CommandObject, 
 async def text_input(message: Message, state: FSMContext, store, content):
     uid = message.from_user.id
     text = message.text or ""
-    current, data = await state.get_state(), await state.get_data()
+    current = await state.get_state()
+    data = await state.get_data()
     try:
         if current == Flow.onboarding.state:
             step = data["step"]
@@ -104,17 +105,6 @@ async def text_input(message: Message, state: FSMContext, store, content):
             await save_target(store, content, message, uid, state, data)
         elif current in {Flow.leaderboard_nick.state, Flow.leaderboard_weight.state}:
             await board_input(store, content, message, uid, state, current, data)
-        elif current == Flow.weight.state:
-            ex = content.exercises[data["exercise"]]
-            if not ex["uses_weight"]:
-                raise ValueError("Для этого упражнения оставь 0 кг и нажми «Далее».")
-            value = numeric(text, 0.1, 1000)
-            await state.update_data(weight=value)
-            await reps_screen(store, content, message, state, uid)
-        elif current == Flow.reps.state:
-            if not text.strip().isdigit() or not 1 <= int(text) <= 50:
-                raise ValueError("Введи целое число повторов от 1 до 50.")
-            await confirm_set(content, message, state, uid, int(text))
         elif current == Flow.note.state:
             if not text or len(text) > 500:
                 raise ValueError("Заметка — текст до 500 символов. Можно нажать «Пропустить».")
