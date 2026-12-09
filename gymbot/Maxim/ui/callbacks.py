@@ -11,7 +11,7 @@ from gymbot.gleb.core.restrictions import INDIVIDUAL_PLAN_NOTICE, requires_indiv
 from gymbot.gleb.ui.friends import friends_action
 from gymbot.gleb.ui.goals import goal_action
 from gymbot.gleb.ui.leaderboard import board_action
-from gymbot.robert.content import GROUP_NAMES, format_workout_number
+from gymbot.robert.content import GROUP_NAMES
 from gymbot.robert.ui.authors import authors_action
 from gymbot.robert.ui.celebrity import celebrity_action
 from gymbot.robert.ui.channels import channels_action
@@ -233,10 +233,16 @@ async def open_menu_page(store, content, message, uid, state, action):
     elif page == "ranks":
         await message.answer(rank_text(store.completed_count(uid)), reply_markup=keyboard([home_button()]))
     elif page == "progress":
-        lines = [
-            f"{week['week']} · занятий: {week['count']} · {format_workout_number(week['volume'])} кг·повт."
-            for week in store.weekly_stats(uid) if week["count"]
-        ]
+        weeks = store.weekly_stats(uid)
+        lines = []
+        for week in weeks:
+            count = week["count"]
+            if count == 0:
+                continue
+            week_date = week["week"]
+            raw_volume = week["volume"]
+            volume = int(raw_volume)
+            lines.append(f"{week_date} · занятий: {count} · {volume} кг·повт.")
         await message.answer(
             screen("📈 Прогресс по неделям", "\n".join(lines) or "Пока нет завершённых тренировок."),
             reply_markup=keyboard([[("История упражнения", "history:choose")], home_button()]),
