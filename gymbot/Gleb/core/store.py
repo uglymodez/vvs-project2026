@@ -81,8 +81,8 @@ class Store:
         with self.db:
             self.db.execute(
                 f"""INSERT INTO users
-                (id,name,sex,experience,location,days,goal,weight,height,pain,pain_since,weekdays,created_at{legacy_column})
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?{legacy_value}) ON CONFLICT(id) DO NOTHING""",
+                (id,name,sex,experience,location,days,goal,weight,height,pain,weekdays,created_at{legacy_column})
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?{legacy_value}) ON CONFLICT(id) DO NOTHING""",
                 (
                     uid,
                     name,
@@ -94,7 +94,6 @@ class Store:
                     profile["weight"],
                     profile["height"],
                     json.dumps(pain),
-                    now if pain else None,
                     json.dumps(schedules[profile["days"]]),
                     now,
                 ),
@@ -105,7 +104,6 @@ class Store:
             "experience",
             "weight",
             "pain",
-            "pain_since",
             "timezone",
             "weekdays",
             "days",
@@ -308,17 +306,6 @@ class Store:
                 last = datetime.fromisoformat(last or user["created_at"])
                 absent = (now.astimezone(timezone.utc) - last.astimezone(timezone.utc)).days >= 7
                 result.append((uid, day, "absent" if absent else "reminder"))
-            if user["pain"] and user["pain_since"] and 9 <= local.hour < 21:
-                since = (
-                    datetime.fromisoformat(user["pain_since"]).astimezone(ZoneInfo(user["timezone"])).date()
-                )
-                last_review = self.one(
-                    "SELECT MAX(local_day) AS day FROM deliveries WHERE user_id=? AND kind='pain_review'",
-                    (uid,),
-                )["day"]
-                baseline = max(since, date.fromisoformat(last_review)) if last_review else since
-                if (local.date() - baseline).days >= 14:
-                    result.append((uid, day, "pain_review"))
         return [
             (uid, day, kind)
             for uid, day, kind in result

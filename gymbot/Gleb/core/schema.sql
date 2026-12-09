@@ -4,7 +4,7 @@ CREATE TABLE IF NOT EXISTS users (
     days INTEGER NOT NULL CHECK(days BETWEEN 1 AND 7), goal TEXT NOT NULL,
     weight REAL NOT NULL CHECK(weight BETWEEN 25 AND 350),
     height REAL NOT NULL CHECK(height BETWEEN 100 AND 250),
-    pain TEXT NOT NULL DEFAULT '[]', pain_since TEXT,
+    pain TEXT NOT NULL DEFAULT '[]',
     timezone TEXT NOT NULL DEFAULT 'Europe/Moscow', weekdays TEXT NOT NULL,
     reminder_time TEXT NOT NULL DEFAULT '18:00', reminders INTEGER NOT NULL DEFAULT 1,
     points INTEGER NOT NULL DEFAULT 0, freezes INTEGER NOT NULL DEFAULT 1,
