@@ -12,7 +12,6 @@ from aiogram.types import (
 
 from gymbot.gleb.ui.friends import show_invite
 from gymbot.gleb.ui.leaderboard import board_input
-from gymbot.robert.ui.library import exercise_screen
 from gymbot.robert.ui.targets import save_target
 
 from .common import Flow, numeric, screen
@@ -42,19 +41,6 @@ async def start(message: Message, state: FSMContext, command: CommandObject, sto
             await message.answer(text)
 
     user = store.user(uid)
-
-    key = None
-    if payload.startswith("ex_"):
-        key = payload[3:]
-
-    if key in content.exercises:
-        await exercise_screen(store, content, message, uid, key)
-
-        if not user:
-            text = "Чтобы получить программу и сохранять подходы, нажми /start без ссылки."
-            await message.answer(text)
-
-        return
 
     if user:
         await menu(store, content, message, uid, state)

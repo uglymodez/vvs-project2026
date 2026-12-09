@@ -73,16 +73,9 @@ async def friends_action(store, content, message, uid, action):
         )
         return
     if kind == "accept":
-        owner = friends.accept(store, uid, parts[2])
-        await message.answer(
-            screen(
-                "🤝 Теперь вы друзья",
-                f"Открой дневник {escape(owner['name'])}, чтобы увидеть последние тренировки.",
-            ),
-            reply_markup=keyboard(
-                [[("Открыть дневник", f"friend:view:{owner['id']}")], [("← Друзья", "friend:list:0")]]
-            ),
-        )
+        token = parts[2]
+        friends.accept(store, uid, token)
+        await message.answer("🤝 Теперь вы друзья.")
         return
     number = int(parts[2])
     if not 0 <= number < 2**63:

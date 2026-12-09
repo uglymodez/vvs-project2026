@@ -108,6 +108,9 @@ async def callback(query, state, store, content): # обработчик наж�
             await state.clear()
             await friends_action(store, content, message, uid, action)
 
+            if action.startswith("friend:accept:"):
+                await menu(store, content, message, uid, state)
+
         elif action.startswith("goal:"): # для установки целей
             await goal_action(store, message, uid, action)
 
