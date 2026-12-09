@@ -1,0 +1,99 @@
+{
+  "athletes": {
+    "title": "💪 НАШЕ ВДОХНОВЕНИЕ",
+    "tab": "💪 Атлеты",
+    "intro": "При создании GymBro мы вдохновлялись тренировочными подходами, программами и форматом подачи этих авторов. Собрали идеи и сделали своего помощника для зала.",
+    "items": [
+      {
+        "name": "SapogGym",
+        "url": "https://t.me/sapoggym"
+      },
+      {
+        "name": "Татвол",
+        "url": "https://t.me/tatwole"
+      },
+      {
+        "name": "Кирилл Сарычев",
+        "url": "https://t.me/bipolyarkasarych"
+      },
+      {
+        "name": "ЛиндоВерный",
+        "url": "https://t.me/lindover"
+      },
+      {
+        "name": "Скоромный",
+        "url": "https://t.me/Skoromnyy"
+      },
+      {
+        "name": "Арчо Моррис",
+        "url": "https://t.me/archomorris18"
+      },
+      {
+        "name": "Дикий Лось",
+        "url": "https://t.me/Wild_Moose"
+      },
+      {
+        "name": "Дерзко",
+        "url": "https://t.me/gigaderzko69"
+      },
+      {
+        "name": "Данила Горилла · YouTube",
+        "url": "https://www.youtube.com/@Danila.Gorilla"
+      },
+      {
+        "name": "Андрей Смаев · YouTube",
+        "url": "https://www.youtube.com/@smaevofficial"
+      },
+      {
+        "name": "Сергей Духота · YouTube",
+        "url": "https://www.youtube.com/channel/UCXwhJfafW97h6OvQtFWL06w"
+      },
+      {
+        "name": "Tren Twins · YouTube",
+        "url": "https://www.youtube.com/@thetrentwins"
+      },
+      {
+        "name": "Сэм Сулек · YouTube",
+        "url": "https://www.youtube.com/@sam_sulek"
+      },
+      {
+        "name": "Джесси Джеймс Уэст · YouTube",
+        "url": "https://www.youtube.com/@JesseJamesWest"
+      }
+    ]
+  },
+  "learn": {
+    "title": "📚 ТРЕНИРОВКИ И ПИТАНИЕ",
+    "tab": "📚 Знания",
+    "intro": "Когда хочется понять, как устроены тренировки, питание и добавки.",
+    "items": [
+      {
+        "name": "Фитнес с Путылиным",
+        "url": "https://t.me/putylin_fitnes"
+      },
+      {
+        "name": "СМТ — Научный подход",
+        "url": "https://t.me/cmtscience"
+      },
+      {
+        "name": "Ассоциация фитнеса · FPA",
+        "url": "https://t.me/trenerskayafpa"
+      }
+    ]
+  },
+  "news": {
+    "title": "🏆 НОВОСТИ СИЛОВОГО СПОРТА",
+    "tab": "🏆 Новости",
+    "intro": "Следить за атлетами, соревнованиями и событиями в мире спорта.",
+    "items": [
+      {
+        "name": "ExSport · новости спорта",
+        "url": "https://t.me/sportXpres"
+      },
+      {
+        "name": "Федерация бодибилдинга · ФББР",
+        "url": "https://t.me/fbbr_official"
+      }
+    ]
+  }
+}
