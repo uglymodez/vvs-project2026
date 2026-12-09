@@ -1,8 +1,5 @@
 from __future__ import annotations
 
-from datetime import date
-from html import escape
-
 from gymbot.gleb.core import goals
 from gymbot.gleb.core.restrictions import INDIVIDUAL_PLAN_NOTICE, requires_individual_plan
 from gymbot.gleb.ui.goals import score
@@ -13,44 +10,91 @@ from .common import POINTS_PER_WORKOUT, home_button, keyboard, plan, rank_text, 
 
 async def training(store, content, message, uid, state):
     await state.clear()
-    if requires_individual_plan(store.user(uid)["pain"]):
-        rows = [[("🩹 Проверить ограничения", "nav:pain")], home_button()]
-        if store.active(uid):
-            rows.insert(0, [("✅ Завершить занятие", "finish")])
-            if not store.one("SELECT id FROM sets WHERE workout_id=?", (store.active(uid)["id"],)):
-                rows.insert(0, [("Отменить пустую тренировку", "cancel_empty")])
-        await message.answer(
-            screen("🩹 Нужен индивидуальный подбор", INDIVIDUAL_PLAN_NOTICE), reply_markup=keyboard(rows)
-        )
+
+    user = store.user(uid)
+    active = store.active(uid) # выбираем тренировку
+    pain = user["pain"] # смотрим списокограничений
+    barba = requires_individual_plan(pain) # true esli est ogranichenya
+
+
+    if barba:
+        rows = []
+
+        if active: # если есть тренировка
+            finish_button = ("✅ Завершить занятие", "finish")
+            rows.append([finish_button])
+
+        pain = ("🩹 Проверить ограничения", "nav:pain")
+        rows.append([pain])
+        rows.append(home_button())
+
+        title = "🩹 Нужен индивидуальный подбор"
+        text = screen(title, INDIVIDUAL_PLAN_NOTICE)
+        markup = keyboard(rows)
+        await message.answer(text, reply_markup=markup)
         return
-    workout_plan = plan(store, content, uid)
-    program = workout_plan[1]
-    exercises = workout_plan[2]
-    skipped = workout_plan[3]
-    text = screen(
-        "🏋️ " + program["name"],
-        content.say("start"),
-        "Уровень нагрузки: " + EXPERIENCE_NAMES[store.user(uid)["experience"]],
-        "📍 " + content.adaptation["equipment"][store.user(uid)["location"]],
-        "<b>Нажми упражнение и пришли вес + повторы одним сообщением.</b>\n\n<b>План на занятие</b>\n"
-        + "\n".join(f"• {escape(ex['name'])} · <b>{ex['sets']} × {ex['reps']}</b>" for ex in exercises),
-    )
-    if skipped:
-        text += (
-            "\n\n🩹 Нет подходящей замены: "
-            + ", ".join(GROUP_NAMES[g] for g in skipped)
-            + ". Эти группы пропущены."
-        )
-    rows = [[("🤸 Разминка", "warm:guide")]]
-    rows += [[("📝 " + ex["name"], "fast:" + ex["id"])] for ex in exercises]
-    if store.active(uid):
-        rows += [[("✅ Завершить", "finish")]]
-        if not store.one("SELECT id FROM sets WHERE workout_id=?", (store.active(uid)["id"],)):
-            rows += [[("Отменить пустую тренировку", "cancel_empty")]]
+
+    trenya = plan(store, content, uid)
+    program = trenya[1] # данные программы
+    exercises = trenya[2] # список упражнений
+    skipped = trenya[3] # список группы мышц
+
+    #собираем данные для тренировки
+
+    title = "🏋️ " + program["name"]
+    deff = content.say("start")
+
+    experience = user["experience"]
+    level = EXPERIENCE_NAMES[experience] # берем уровень чела, указанный при реге
+    level_treni = "Уровень нагрузки: " + level
+
+    location = user["location"]
+    zal_ili_dom = content.adaptation["equipment"]
+    equipment = zal_ili_dom[location]
+    equipment_text = "📍 " + equipment #
+
+    exercise_lines = []
+    for dvizhenie in exercises:
+        name = dvizhenie["name"] # название
+        sets = dvizhenie["sets"] # подходы
+        reps = dvizhenie["reps"] # повторения
+        line = f"• {name} · {sets} × {reps}"
+        exercise_lines.append(line)
+
+    exercise_list = "\n".join(exercise_lines) # для удобства и красоты делаем список
+    instruction = "Нажми упражнение и пришли вес + повторы одним сообщением."
+    plan_text = instruction + "\n\nПлан на занятие\n" + exercise_list
+    text = screen(title, deff, level_treni, equipment_text, plan_text) # составляем окончательный план на занятие
+
+    if skipped:# объясняем какие группы мышц мы скипнули
+        skip = []
+        for group in skipped:
+            skip1 = GROUP_NAMES[group]
+            skip.append(skip1)
+
+        skipl = ", ".join(group_names)
+        text += f"\n\n🩹 Нет подходящей замены: {skipl}. Эти группы пропущены."
+
+    warmup_button = ("🤸 Разминка", "warm:guide")
+    rows = [[warmup_button]]
+
+    for dvizhenie in exercises:
+        label = "📝 " + dvizhenie["name"]
+        act = "fast:" + dvizhenie["id"]
+        button = (label, act)
+        rows.append([button])
+
+    if active: # кнопка завершения, когда тренировка активна
+        finish_button = ("✅ Завершить", "finish")
+        rows.append([finish_button])
+
     elif exercises:
-        rows += [[("▶ Начать тренировку", "begin")]]
-    rows += [home_button()]
-    await message.answer(text, reply_markup=keyboard(rows))
+        button = ("▶ Начать тренировку", "begin")
+        rows.append([button])
+
+    rows.append(home_button())
+    markup = keyboard(rows)
+    await message.answer(text, reply_markup=markup)
 
 
 async def finish(store, content, message, uid, state):
@@ -58,73 +102,105 @@ async def finish(store, content, message, uid, state):
     if not active:
         raise ValueError("Нет активной тренировки.")
 
-    workout_id = active["id"]
-    completed = store.finish_workout(uid)
+    id = active["id"]
+    completed = store.finish_workout(uid) # сколько тренировок у человека с учетом законченной
     await state.clear()
 
-    text = content.say("finished")
-    text += f"\n+{POINTS_PER_WORKOUT} очков\n"
-    text += rank_text(completed)
+    text = content.say("finished") # Тренировка завершена. Резульаты сохранены.
+    text += f"\n+{POINTS_PER_WORKOUT} очков\n" # POINTS_PER_WORKOUT = 10
+    text += rank_text(completed) # rank_test -> текущий ранг
 
-    shared = goals.active_for(store, uid)
-    if shared:
+    obshie = goals.active_for(store, uid)
+    if obshie:
         scores = []
-        for goal in shared[:3]:
-            scores.append(score(store, goal))
+        for goal in obshie[:3]: # смотрим ток первые 3, если их больше, чтобы не засорять текст
+            scores.append(score(store, goal)) # score - вызывает общий текст о прогрессе
 
-        text += "\n\n<b>Совместные цели</b>\n"
+        text += "\n\nСовместные цели\n"
         text += "\n".join(scores)
 
         if len(shared) > 3:
             text += "\nОстальные цели — в дневниках друзей."
 
-    summary = store.workout_summary(uid, workout_id)
-    intro = (text,)
+    summary = store.workout_summary(uid, id)
+    intro = (text,) # кладем данные в кортеж
     await summary_screen(store, content, message, uid, summary, intro=intro)
 
 
 async def summary_screen(store, content, message, uid, summary, intro=()):
     if summary is None:
-        await message.answer(
-            "Здесь появится итог первой завершённой тренировки.",
-            reply_markup=keyboard([[("🏋️ Тренировка", "nav:train")], home_button()]),
-        )
+        text = "Здесь появится итог первой завершённой тренировки."
+
+        training_button = ("🏋️ Тренировка", "nav:train")
+        training_row = [training_button]
+        back_row = home_button()
+        rows = [training_row, back_row]
+        markup = keyboard(rows)
+
+        await message.answer(text, reply_markup=markup)
         return
-    day = date.fromisoformat(summary["day"]).strftime("%d.%m.%Y")
-    sets = sum(exercise["sets"] for exercise in summary["exercises"])
-    lines = [
-        f"<b>📋 Итог тренировки · {day}</b>\n",
-        f"Подходов: <b>{sets}</b>\n",
-        *intro,
-        "",
-    ]
-    for row in summary["exercises"]:
-        key = row["exercise"]
+
+    day = summary["day"]
+    results = summary["exercises"]
+
+    sets = 0
+    for result in results:
+        sets += result["sets"]
+
+    title = f"📋 Итог тренировки · {day}"
+    sets_text = f"Подходов: <b>{total_sets}"
+
+    lines = [title, "", sets_text, ""]
+    lines.extend(intro) # intro из finish в нем модержится ранг, цели и т.д.
+    lines.append("")
+    for result in results:
+        key = result["exercise"]
         exercise = content.exercises.get(key)
-        name = escape(exercise["name"] if exercise else key)
-        metric = row["metric"]
-        unit = WORKOUT_UNITS[metric]
-        current = format_workout_number(row[metric])
-        if previous := row["previous"]:
-            previous_day = date.fromisoformat(previous["day"]).strftime("%d.%m")
-            before = format_workout_number(previous[metric])
-            change = format_workout_number(row["change"], signed=True)
-            comparison = f"прошлый раз ({previous_day}) {before} → сейчас <b>{current} {unit}</b> ({change})"
+
+
+        name = exercise["name"]
+
+        name = escape(name)
+        sets = result["sets"]
+        lines.append(f"{name} · {sets} подх.")
+
+        metric = result["metric"] # берем ключ показателя для сравнения
+        unit = WORKOUT_UNITS[metric] # единица измерения показателя
+        current = int(result[metric])
+        previous = result["previous"] # берем данные с предыдущего занятия
+
+        if previous:
+            previous_day = previous["day"]
+            before = int(previous[metric])
+            izm = int(result["change"])
+
+            change_text = str(izm)
+            if izm > 0:
+                change_text = "+" + change_text
+
+            itog = (
+                f"прошлый раз ({previous_day}) {before} → "
+                f"сейчас <b>{current} {unit}</b> ({change_text})"
+            )
         else:
-            comparison = f"сейчас <b>{current} {unit}</b> · пока без сравнения"
-        lines.append(f"<b>{name}</b> · {row['sets']} подх.\n{comparison}")
-        if row["best_1rm"] is not None:
-            best = format_workout_number(row["best_1rm"])
+            itog = f"сейчас <b>{current} {unit}</b> · пока без сравнения"
+
+        lines.append(itog)
+
+        best_1rm = result["best_1rm"]
+        if best_1rm is not None:
+            best = int(best_1rm)
             lines.append(f"↗️ Лучший 1RM по Эпли за занятие: {best} кг")
+
         lines.append("")
 
-    await message.answer(
-        "\n".join(lines).strip(),
-        reply_markup=keyboard(
-            [
-                [("📈 Прогресс", "nav:progress")],
-                [("Как считаются показатели?", "nav:metrics")],
-                home_button(),
-            ]
-        ),
-    )
+    text = "\n".join(lines)
+    text = text.strip() # форматируем
+
+    progress_button = ("📈 Прогресс", "nav:progress")
+    metrics_button = ("Как считаются показатели?", "nav:metrics")
+    back_row = home_button()
+    rows = [[progress_button], [metrics_button], back_row]
+
+    markup = keyboard(rows)
+    await message.answer(text, reply_markup=markup)

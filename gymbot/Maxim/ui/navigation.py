@@ -21,8 +21,8 @@ async def menu(store, content, message, uid, state):
     await state.clear()
     text = screen(
         "🏋️ GymBro Bot",
-        rank_text(store.completed_count(uid)),
-        content.say("menu"),
+        rank_text(store.completed_count(uid)), #считаем ранг
+        content.say("menu"), #готовый текст приветствия, say (content.py)
     )
     rows = [
         [("🏋️ Тренировки", "nav:workouts")],
@@ -32,12 +32,12 @@ async def menu(store, content, message, uid, state):
         [("⚙️ Настройки", "nav:settings")],
         [("👨‍💻 Авторы", "about:list")],
     ]
-    if store.active(uid):
-        rows.insert(0, [("⚡ Записать подход", "nav:train")])
+    if store.active(uid): # если есть открытая тренировка должно быть меню - записать подход
+        rows.insert(0, [("⚡ Записать подход", "nav:train")]) #вставляем на первое место
     await message.answer(text, reply_markup=keyboard(rows))
 
 
-async def menu_section(store, message, uid, page):
+async def menu_section(store, message, uid, check):
     sections = {
         "workouts": (
             "🏋️ Тренировки",
@@ -82,89 +82,142 @@ async def menu_section(store, message, uid, page):
             ],
         ),
     }
-    title = sections[page][0]
-    description = sections[page][1]
-    rows = sections[page][2]
-    await message.answer(screen(title, description), reply_markup=keyboard(rows + [home_button()]))
+    title = sections[check][0]
+    description = sections[check][1]
+    rows = sections[check][2]
+    text = screen(title, description) #объединяем
+    back_row = home_button()
+    all_rows = rows + [back_row]
+    markup = keyboard(all_rows)
+    await message.answer(text, reply_markup=markup)
 
 
 async def quickstart(store, message, uid):
     goal = store.user(uid)["goal"]
-    focus = {
+    fa = {
         "strength": "Силовая цель: записывай подходы и сравнивай свои результаты.",
         "muscle": "Набор мышц: сочетай посильные тренировки, еду и восстановление.",
         "health": "Поддержание формы: посильные регулярные занятия и внимание к самочувствию.",
-    }[goal]
-    await message.answer(
-        screen(
-            "🧭 С чего начать",
-            focus,
-            "<b>1.</b> Открой тренировку и выбери посильный вариант.\n"
-            "<b>2.</b> Записывай подходы, чтобы видеть изменения.\n"
-            "<b>3.</b> Загляни в питание и технику, когда появится вопрос.",
-        ),
-        reply_markup=keyboard(
-            [
-                [("🏋️ К тренировкам", "nav:workouts")],
-                [("🥗 О питании", "food:topics")],
-                [("← К знаниям", "nav:knowledge")],
-                home_button(),
-            ]
-        ),
+    }[goal] # в зависимости от [goal] записываем значение в fa
+    title = "🧭 С чего начать"
+
+    steps = (
+        "<b>1.</b> Открой тренировку и выбери посильный вариант.\n"
+        "<b>2.</b> Записывай подходы, чтобы видеть изменения.\n"
+        "<b>3.</b> Загляни в питание и технику, когда появится вопрос."
     )
+
+    text = screen(title, fa, steps)
+
+    rows = [
+        [("🏋️ К тренировкам", "nav:workouts")],
+        [("🥗 О питании", "food:topics")],
+        [("← К знаниям", "nav:knowledge")],
+        home_button(),
+    ]
+
+    markup = keyboard(rows)
+    await message.answer(text, reply_markup=markup)
 
 
 async def settings(store, message, uid):
     user = store.user(uid)
-    await message.answer(
-        screen(
-            "⚙️ Настройки",
-            f"<b>Профиль</b>\nВес тела: <b>{user['weight']:g} кг</b>",
-            f"Уровень нагрузки: <b>{EXPERIENCE_NAMES[user['experience']]}</b>",
-            f"<b>Расписание</b>\nДни: {', '.join(WEEKDAYS[i] for i in user['weekdays'])}\n"
-            f"Время: <b>{user['reminder_time']}</b> · {escape(user['timezone'])}",
-            f"🔔 Напоминания: <b>{'включены' if user['reminders'] else 'выключены'}</b>",
-            "<i>Изменение недельной цели применяется со следующей недели.</i>",
-        ),
-        reply_markup=keyboard(
-            [
-                [("Вес тела", "settings:weight")],
-                [("💪 Уровень нагрузки", "level:menu")],
-                [("Дни недели", "settings:weekdays"), ("Время", "settings:time")],
-                [("Часовой пояс", "settings:timezone"), ("Вкл/выкл напоминания", "settings:toggle")],
-                [("Удалить профиль", "settings:delete")],
-                home_button(),
-            ]
-        ),
+
+    weight = user["weight"]
+    profile_text = f"<b>Профиль</b>\nВес тела: <b>{weight:g} кг</b>"
+
+    experience = user["experience"]
+    level = EXPERIENCE_NAMES[experience]
+    level_text = f"Уровень нагрузки: <b>{level}</b>"
+
+    dni_nedeli  = []
+    for day in user["weekdays"]:
+        day_name = WEEKDAYS[day]
+        dni_nedeli.append(day_name)
+
+    days = ", ".join(day_names)
+    reminder_time = user["reminder_time"]
+    timezone = user["timezone"]
+
+    raspisanie = (
+        f"<b>Расписание</b>\nДни: {days}\n"
+        f"Время: <b>{reminder_time}</b> · {timezone}"
     )
+
+    if user["reminders"]:
+        reminder_status = "включены"
+    else:
+        reminder_status = "выключены"
+
+    reminder_text = f"🔔 Напоминания: <b>{reminder_status}</b>"
+    note = "<i>Изменение недельной цели применяется со следующей недели.</i>"
+
+    text = screen(
+        "⚙️ Настройки",
+        profile_text,
+        level_text,
+        raspisanie,
+        reminder_text,
+        note,
+    )
+
+    rows = [
+        [("Вес тела", "settings:weight")],
+        [("💪 Уровень нагрузки", "level:menu")],
+        [("Дни недели", "settings:weekdays"), ("Время", "settings:time")],
+        [("Часовой пояс", "settings:timezone"), ("Вкл/выкл напоминания", "settings:toggle")],
+        [("Удалить профиль", "settings:delete")],
+        home_button(),
+    ]
+
+    markup = keyboard(rows)
+    await message.answer(text, reply_markup=markup, parse_mode=None)
 
 
 async def weekday_screen(message, state):
-    chosen = (await state.get_data())["weekdays"]
-    rows = [[(("✓ " if i in chosen else "") + name, f"day:{i}")] for i, name in enumerate(WEEKDAYS)]
-    rows += [[("Сохранить расписание", "days_done")], home_button()]
-    await message.answer(
-        screen(
-            "🗓 Дни тренировок",
-            "Выбери от <b>1 до 7 дней</b>.",
-            "Число выбранных дней станет недельной целью.",
-        ),
-        reply_markup=keyboard(rows),
-    )
+    data = await state.get_data() # какое расписание сейчас
+    days = data["weekdays"]
+
+    rows = []
+    for day_index, day_name in enumerate(WEEKDAYS): # enumerate - номер и название каждой записи
+        a = day_name
+        if day_index in days:
+            a = "✓ " + day_name
+
+        action = f"day:{day_index}"
+        button = (a, action)
+        row = [button]
+        rows.append(row)
+
+    save = ("Сохранить расписание", "days_done")
+    save_row = [save]
+    rows.append(save_row)
+
+    back_row = home_button()
+    rows.append(back_row)
+
+    title = "🗓 Дни тренировок"
+    instruction = "Выбери от <b>1 до 7 дней</b>."
+    note = "Число выбранных дней станет недельной целью."
+    text = screen(title, instruction, note)
+
+    markup = keyboard(rows)
+    await message.answer(text, reply_markup=markup)
 
 
 async def delete_screen(message, state):
-    token = secrets.token_hex(12)
-    await state.set_state(Flow.setting)
-    await state.set_data({"setting": "delete", "delete_token": token})
-    await message.answer(
-        screen(
-            "🗑 Удаление профиля",
-            "Будут удалены анкета, подходы, цели и история.",
-            "<b>Это действие нельзя отменить.</b>",
-        ),
-        reply_markup=keyboard([[("Удалить всё", "delete_confirm:" + token)], home_button()]),
-    )
+    await state.clear()
+
+    yes_button = ("Да, удалить", "delete_profile")
+    back_button = ("← Настройки", "nav:settings")
+    rows = [[yes_button], [back_button]]
+    markup = keyboard(rows)
+
+    title = "Удалить профиль?"
+    warning = "Профиль и связанные записи будут удалены."
+    text = screen(title, warning)
+
+    await message.answer(text, reply_markup=markup)
 
 
 async def help_screen(store, content, message, uid):

@@ -23,35 +23,51 @@ from .workout import finish
 
 
 async def start(message: Message, state: FSMContext, command: CommandObject, store, content):
-    uid = message.from_user.id
+    uid = message.from_user.id # берем tg id
     await state.clear()
     payload = command.args or ""
-    if payload.startswith("f_"):
-        token = payload[2:]
-        if store.user(uid):
-            await show_invite(store, message, uid, token)
+    # если запускать бота самому, то строка пустая6 если по ссылке, то будет текст
+    if payload.startswith("f_"): # "f_" - метка сслыки-приглашения
+        payload = payload[2:]
+
+        if store.user(uid): # если у человека есть аккаунт в боте
+            await show_invite(store, message, uid, payload) #show_invite у глебаса
             return
-        if re.fullmatch(r"[A-Za-z0-9_-]{24}", token):
+
+        if token:
             await state.update_data(friend_token=token)
-            await message.answer(
-                screen("👥 Приглашение в друзья", "Заполни анкету. После неё сможешь принять приглашение.")
-            )
-    key = payload[3:] if payload.startswith("ex_") else None
+
+            title = "👥 Приглашение в друзья"
+            description = "Заполни анкету. После неё сможешь принять приглашение."
+            text = screen(title, description)
+            await message.answer(text)
+
+    user = store.user(uid)
+
+    key = None
+    if payload.startswith("ex_"):
+        key = payload[3:]
+
     if key in content.exercises:
         await exercise_screen(store, content, message, uid, key)
-        if not store.user(uid):
-            await message.answer("Чтобы получить программу и сохранять подходы, нажми /start без ссылки.")
+
+        if not user:
+            text = "Чтобы получить программу и сохранять подходы, нажми /start без ссылки."
+            await message.answer(text)
+
         return
-    if store.user(uid):
+
+    if user:
         await menu(store, content, message, uid, state)
     else:
-        await message.answer("👋 GymBro Bot. Заполни анкету, чтобы получить тренировку.")
+        text = "👋 GymBro Bot. Заполни анкету, чтобы получить тренировку."
+        await message.answer(text)
         await onboarding_question(content, message, state, "sex")
 
 
 async def commands(message: Message, state: FSMContext, command: CommandObject, store, content):
     uid = message.from_user.id
-    if command.command == "privacy":
+    if command.command == "privacy": # command - объект aiogram .command - поле внутри объекта
         await message.answer(
             "<b>🔐 Твои данные</b>\n\n<b>Что хранится</b>\nTelegram ID, имя, анкета, ограничения, подходы, самочувствие и заметки. "
             "Данные находятся у владельца сервера бота в SQLite. Не пиши диагнозы и лишние личные сведения. "
@@ -82,15 +98,17 @@ async def text_input(message: Message, state: FSMContext, store, content):
         if current == Flow.onboarding.state:
             step = data["step"]
             if step == "weight":
-                await state.update_data(weight=numeric(text, 25, 350))
+                await state.update_data(weight=numeric(text, 25, 350)) # проверяем, что вес допустим и сохраняем его в словаре
                 await onboarding_question(content, message, state, "height")
+
             elif step == "height":
                 await state.update_data(height=numeric(text, 100, 250))
                 profile = await state.get_data()
-                store.register(uid, message.from_user.first_name, profile)
+                store.register(uid, message.from_user.first_name, profile) # создаем профиль для нового чела
                 await state.clear()
                 await message.answer(screen("✅ Всё готово", content.say("ready")))
                 await menu(store, content, message, uid, state)
+
                 if profile.get("friend_token"):
                     await show_invite(store, message, uid, profile["friend_token"])
             else:
@@ -99,16 +117,20 @@ async def text_input(message: Message, state: FSMContext, store, content):
                 )
         elif not store.user(uid):
             await message.answer("Начни с анкеты: /start")
+
         elif current in {Flow.leaderboard_nick.state, Flow.leaderboard_weight.state}:
             await board_input(store, content, message, uid, state, current, data)
-        elif current == Flow.setting.state:
-            field = data["setting"]
+
+        elif current == Flow.setting.state: # если человек в настройках
+            field = data["setting"] # запоминаем какое поле в настройках
             if field == "weight":
-                store.update_user(uid, weight=numeric(text, 25, 350))
+                store.update_user(uid, weight=numeric(text, 25, 350)) # если он меняет вес, в случае удовлетворения условиям меняем
+
             elif field == "time":
                 if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", text.strip()):
                     raise ValueError("Нужно время в формате ЧЧ:ММ, например 09:30.")
                 store.update_user(uid, reminder_time=text.strip())
+
             elif field == "timezone":
                 try:
                     ZoneInfo(text.strip())
