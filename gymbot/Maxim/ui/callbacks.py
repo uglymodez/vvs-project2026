@@ -6,10 +6,7 @@ from html import escape
 
 from aiogram.exceptions import TelegramAPIError
 from aiogram.fsm.context import FSMContext
-from aiogram.types import (
-    CallbackQuery,
-    Message,
-)
+from aiogram.types import CallbackQuery
 
 from gymbot.gleb.core import utcnow
 from gymbot.gleb.core.restrictions import INDIVIDUAL_PLAN_NOTICE, exercise_available, requires_individual_plan
@@ -25,7 +22,7 @@ from gymbot.robert.ui.history import history_action
 from gymbot.robert.ui.levels import level_action
 from gymbot.robert.ui.library import exercise_action
 from gymbot.robert.ui.nutrition import nutrition_action
-from gymbot.robert.ui.onboarding import onboarding_options, onboarding_order, onboarding_question, pain_screen
+from gymbot.robert.ui.onboarding import onboarding_order, onboarding_question, pain_screen
 from gymbot.robert.ui.supplements import supplement_action
 from gymbot.robert.ui.targets import target_action
 from gymbot.robert.ui.today import today_action
@@ -55,20 +52,20 @@ from .workout import (
 
 async def callback(query: CallbackQuery, state: FSMContext, store, content):
     await query.answer()
-    if not isinstance(query.message, Message):
-        return
-    message, uid, action = query.message, query.from_user.id, query.data or ""
-    current, data = await state.get_state(), await state.get_data()
+    message = query.message
+    uid = query.from_user.id
+    action = query.data or ""
+    current = await state.get_state()
+    data = await state.get_data()
     user = store.user(uid)
     try:
         if action.startswith("q:"):
             _, step, value = action.split(":", 2)
-            if current != Flow.onboarding.state or data.get("step") != step or step not in onboarding_options:
-                raise ValueError("Этот вопрос уже закрыт. Продолжи с последнего сообщения или нажми /start.")
-            if value not in dict(onboarding_options[step]):
-                raise ValueError("Неизвестный вариант ответа.")
-            await state.update_data(**{step: int(value) if step == "days" else value})
-            await onboarding_question(content, message, state, onboarding_order[onboarding_order.index(step) + 1])
+            if step == "days":
+                value = int(value)
+            await state.update_data(**{step: value})
+            next_step = onboarding_order[onboarding_order.index(step) + 1]
+            await onboarding_question(content, message, state, next_step)
         elif action.startswith("pain:"):
             if current != Flow.pain.state:
                 raise ValueError("Открой режим «Болит» заново.")
@@ -88,12 +85,13 @@ async def callback(query: CallbackQuery, state: FSMContext, store, content):
                     await onboarding_question(content, message, state, "goal")
                 else:
                     selected = data["pain"]
+                    pain_since = user["pain_since"]
+                    if set(selected) != set(user["pain"]):
+                        pain_since = utcnow() if selected else None
                     store.update_user(
                         uid,
                         pain=selected,
-                        pain_since=(utcnow() if selected else None)
-                        if set(selected) != set(user["pain"])
-                        else user["pain_since"],
+                        pain_since=pain_since,
                     )
                     await message.answer(content.say("pain_saved"))
                     await training(store, content, message, uid, state)
@@ -145,19 +143,12 @@ async def callback(query: CallbackQuery, state: FSMContext, store, content):
             await open_menu_page(store, content, message, uid, state, action)
         elif action.startswith("group:"):
             group = action.split(":", 1)[1]
-            if group not in GROUP_NAMES:
-                raise ValueError("Неизвестная группа.")
-            await message.answer(
-                GROUP_NAMES[group],
-                reply_markup=keyboard(
-                    [
-                        [(ex["name"], "exercise:" + key)]
-                        for key, ex in content.exercises.items()
-                        if ex["group"] == group
-                    ]
-                    + [[("← Группы", "nav:library")]]
-                ),
-            )
+            rows = []
+            for key, exercise in content.exercises.items():
+                if exercise["group"] == group:
+                    rows.append([(exercise["name"], "exercise:" + key)])
+            rows.append([("← Группы", "nav:library")])
+            await message.answer(GROUP_NAMES[group], reply_markup=keyboard(rows))
         elif action.startswith(("exercise:", "video:")):
             # Просмотр техники не сбрасывает выбранное упражнение и ввод подхода.
             await exercise_action(store, content, message, uid, action)
@@ -171,8 +162,6 @@ async def callback(query: CallbackQuery, state: FSMContext, store, content):
             await fast_action(store, content, message, uid, state, action)
         elif action.startswith("log:"):
             key = action.split(":", 1)[1]
-            if key not in content.exercises:
-                raise ValueError("Неизвестное упражнение.")
             ex = content.exercises[key]
             if not exercise_available(ex, user["location"], user["pain"]):
                 raise ValueError("Упражнение сейчас недоступно с учётом места и ограничений.")
@@ -214,10 +203,7 @@ async def callback(query: CallbackQuery, state: FSMContext, store, content):
             _, workout, value = action.split(":")
             if current != Flow.wellbeing.state or int(workout) != data.get("workout_id"):
                 raise ValueError("Эта оценка уже закрыта.")
-            score = int(value)
-            if not 1 <= score <= 5:
-                raise ValueError("Самочувствие: 1–5.")
-            await state.update_data(wellbeing=score)
+            await state.update_data(wellbeing=int(value))
             await state.set_state(Flow.note)
             await message.answer(
                 screen(
@@ -245,8 +231,6 @@ async def callback(query: CallbackQuery, state: FSMContext, store, content):
                 await settings(store, message, uid)
             else:
                 index = int(action.split(":")[1])
-                if not 0 <= index <= 6:
-                    raise ValueError("Неизвестный день.")
                 selected.symmetric_difference_update({index})
                 await state.update_data(weekdays=sorted(selected))
                 await weekday_screen(message, state)
@@ -345,8 +329,6 @@ async def handle_set_button(store, content, message, uid, state, action):
             await weight_screen(store, content, message, state, uid)
     elif prefix == "r" and current == Flow.reps.state:
         reps = int(parts[2])
-        if not 1 <= reps <= 50:
-            raise ValueError("От 1 до 50 повторов.")
         await confirm_set(content, message, state, uid, reps)
     elif prefix == "backweight" and current in {Flow.reps.state, Flow.confirm.state}:
         await weight_screen(store, content, message, state, uid)
