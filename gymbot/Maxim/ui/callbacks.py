@@ -3,15 +3,12 @@ from __future__ import annotations
 from contextlib import suppress
 
 from aiogram.exceptions import TelegramAPIError
-from aiogram.fsm.context import FSMContext
-from aiogram.types import CallbackQuery
 
-from gymbot.gleb.core import utcnow
 from gymbot.gleb.core.restrictions import INDIVIDUAL_PLAN_NOTICE, requires_individual_plan
 from gymbot.gleb.ui.friends import friends_action
 from gymbot.gleb.ui.goals import goal_action
 from gymbot.gleb.ui.leaderboard import board_action
-from gymbot.robert.content import GROUP_NAMES, format_workout_number
+from gymbot.robert.content import GROUP_NAMES
 from gymbot.robert.ui.authors import authors_action
 from gymbot.robert.ui.celebrity import celebrity_action
 from gymbot.robert.ui.channels import channels_action
@@ -88,6 +85,9 @@ async def callback(query, state, store, content): # обработчик наж�
         elif action.startswith(("exercise:", "video:")): #для видосов
             await exercise_action(store, content, message, uid, action)
 
+        elif not user:
+            await message.answer("Сначала заполни анкету: /start")
+
         elif action.startswith("about:"):#для кнопки об авторах
             await state.clear() #сбросили текущий диалог
             await authors_action(content, message, action)
@@ -161,7 +161,7 @@ async def callback(query, state, store, content): # обработчик наж�
             row2 = [back]
             rows.append(row2)
 
-            title = GROUP_NAMES[group] # берем название словаря
+            title = GROUP_NAMES[upr] # берем название словаря
             markup = keyboard(rows) #добавялем кнопку
             await message.answer(title, reply_markup=markup)
 
@@ -194,6 +194,15 @@ async def callback(query, state, store, content): # обработчик наж�
             await state.update_data(weekdays=vibrannie)
             await weekday_screen(message, state)
 
+        elif action == "days_done":
+            weekdays = data["weekdays"]
+            if not weekdays:
+                raise ValueError("Выбери хотя бы один день.")
+            days = len(weekdays)
+            store.update_user(uid, weekdays=weekdays, days=days)
+            await state.clear()
+            await settings(store, message, uid)
+
         elif action == "delete_profile":
             store.delete_user(uid)
             await state.clear()
@@ -205,7 +214,7 @@ async def callback(query, state, store, content): # обработчик наж�
 
     except (ValueError, KeyError) as exc:
         error = str(exc)
-        await message.answer(error)
+        await message.answer(error, parse_mode=None)
         return
 
     #Для удаления предыдущих сообщений
@@ -217,10 +226,10 @@ async def callback(query, state, store, content): # обработчик наж�
 def toggle_choice(choices, value): # функция для меню где что-то отмечаем
     copy = list(choices) # копируем список для безопасности
     if value in copy: # соответственно если номер кнопки есть в списке удаляем его, если нет то добавляем
-        selected.remove(value)
+        copy.remove(value)
     else:
-        selected.append(value)
-    return sorted(selected)
+        copy.append(value)
+    return sorted(copy)
 
 
 async def open_menu_page(store, content, message, uid, state, action):#открываем то, что запросили
@@ -282,7 +291,7 @@ async def open_menu_page(store, content, message, uid, state, action):#откр�
             kg = week["volume"] # считает тоннаж
             volume = int(kg)
 
-            line = f"{week_date} · занятий: {count} · {volume} кг·повт."
+            line = f"{first_day} · занятий: {count} · {volume} кг·повт."
             lines.append(line)
 
         if lines:
@@ -337,6 +346,7 @@ async def open_setting(store, message, uid, state, action):
         await delete_screen(message, state)
 
     elif field in {"weight", "time", "timezone", "weekdays"}:
+        await state.set_state(Flow.setting)
 
         saved_days = user["weekdays"]
         dialog_data = {

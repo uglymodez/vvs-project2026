@@ -135,9 +135,9 @@ async def settings(store, message, uid):
         day_name = WEEKDAYS[day]
         dni_nedeli.append(day_name)
 
-    days = ", ".join(day_names)
+    days = ", ".join(dni_nedeli)
     reminder_time = user["reminder_time"]
-    timezone = user["timezone"]
+    timezone = escape(user["timezone"])
 
     raspisanie = (
         f"<b>Расписание</b>\nДни: {days}\n"
@@ -171,7 +171,7 @@ async def settings(store, message, uid):
     ]
 
     markup = keyboard(rows)
-    await message.answer(text, reply_markup=markup, parse_mode=None)
+    await message.answer(text, reply_markup=markup)
 
 
 async def weekday_screen(message, state):
@@ -224,7 +224,7 @@ async def help_screen(store, content, message, uid):
     await message.answer(
         "<b>❓ Как пользоваться ботом</b>\n\n" + content.say("help") + "\n\n"
         "<b>Три шага</b>\n1. Открой тренировку и упражнение.\n2. Отправь вес и повторы одним сообщением, например 60 10. Для упражнения без веса пришли только повторы.\n"
-        "3. Заверши тренировку и отметь самочувствие.\n\n"
+        "3. Заверши тренировку и посмотри итог.\n\n"
         "<b>💪 Расчёт силы</b>\n1RM — расчётная оценка, не задание поднять максимум. "
         "Эпли: вес × (1 + повторы/30). Бржицки: вес × 36/(37 − повторы). "
         "При одном повторе обе оценки равны весу. Основная шкала — Эпли, 1–12 повторов.\n\n"

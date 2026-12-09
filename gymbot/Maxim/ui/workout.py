@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+from html import escape
+
 from gymbot.gleb.core import goals
 from gymbot.gleb.core.restrictions import INDIVIDUAL_PLAN_NOTICE, requires_individual_plan
 from gymbot.gleb.ui.goals import score
-from gymbot.robert.content import EXPERIENCE_NAMES, GROUP_NAMES, WORKOUT_UNITS, format_workout_number
+from gymbot.robert.content import EXPERIENCE_NAMES, GROUP_NAMES, WORKOUT_UNITS
 
 from .common import POINTS_PER_WORKOUT, home_button, keyboard, plan, rank_text, screen
 
@@ -72,7 +74,7 @@ async def training(store, content, message, uid, state):
             skip1 = GROUP_NAMES[group]
             skip.append(skip1)
 
-        skipl = ", ".join(group_names)
+        skipl = ", ".join(skip)
         text += f"\n\n🩹 Нет подходящей замены: {skipl}. Эти группы пропущены."
 
     warmup_button = ("🤸 Разминка", "warm:guide")
@@ -119,7 +121,7 @@ async def finish(store, content, message, uid, state):
         text += "\n\nСовместные цели\n"
         text += "\n".join(scores)
 
-        if len(shared) > 3:
+        if len(obshie) > 3:
             text += "\nОстальные цели — в дневниках друзей."
 
     summary = store.workout_summary(uid, id)
@@ -148,7 +150,7 @@ async def summary_screen(store, content, message, uid, summary, intro=()):
         sets += result["sets"]
 
     title = f"📋 Итог тренировки · {day}"
-    sets_text = f"Подходов: <b>{total_sets}"
+    sets_text = f"Подходов: <b>{sets}</b>"
 
     lines = [title, "", sets_text, ""]
     lines.extend(intro) # intro из finish в нем модержится ранг, цели и т.д.
@@ -158,7 +160,9 @@ async def summary_screen(store, content, message, uid, summary, intro=()):
         exercise = content.exercises.get(key)
 
 
-        name = exercise["name"]
+        name = key
+        if exercise:
+            name = exercise["name"]
 
         name = escape(name)
         sets = result["sets"]
