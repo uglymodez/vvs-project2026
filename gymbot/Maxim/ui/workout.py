@@ -6,7 +6,7 @@ from html import escape
 from gymbot.gleb.core import goals
 from gymbot.gleb.core.restrictions import INDIVIDUAL_PLAN_NOTICE, requires_individual_plan
 from gymbot.gleb.ui.goals import score
-from gymbot.robert.content import EXPERIENCE_NAMES, GROUP_NAMES, WORKOUT_UNITS, format_workout_number
+from gymbot.robert.content import EXPERIENCE_NAMES, GROUP_NAMES, WORKOUT_UNITS
 
 from .common import POINTS_PER_WORKOUT, home_button, keyboard, plan, rank_text, screen
 
@@ -95,17 +95,20 @@ async def summary_screen(store, content, message, uid, summary, intro=()):
         name = escape(exercise["name"] if exercise else key)
         metric = row["metric"]
         unit = WORKOUT_UNITS[metric]
-        current = format_workout_number(row[metric])
+        current = int(row[metric])
         if previous := row["previous"]:
             previous_day = date.fromisoformat(previous["day"]).strftime("%d.%m")
-            before = format_workout_number(previous[metric])
-            change = format_workout_number(row["change"], signed=True)
-            comparison = f"прошлый раз ({previous_day}) {before} → сейчас <b>{current} {unit}</b> ({change})"
+            before = int(previous[metric])
+            change = int(row["change"])
+            change_text = str(change)
+            if change > 0:
+                change_text = "+" + change_text
+            comparison = f"прошлый раз ({previous_day}) {before} → сейчас <b>{current} {unit}</b> ({change_text})"
         else:
             comparison = f"сейчас <b>{current} {unit}</b> · пока без сравнения"
         lines.append(f"<b>{name}</b> · {row['sets']} подх.\n{comparison}")
         if row["best_1rm"] is not None:
-            best = format_workout_number(row["best_1rm"])
+            best = int(row["best_1rm"])
             lines.append(f"↗️ Лучший 1RM по Эпли за занятие: {best} кг")
         lines.append("")
 
