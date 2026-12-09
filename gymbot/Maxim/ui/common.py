@@ -9,7 +9,7 @@ from aiogram.types import (
     InlineKeyboardMarkup,
 )
 
-from gymbot.gleb.core.programs import select_program
+from gymbot.gleb.core import select_program
 
 WEEKDAYS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
 
@@ -20,23 +20,19 @@ def screen(title, *blocks):
 
 
 class Flow(StatesGroup):
-    quiz = State()
+    onboarding = State()
     pain = State()
     weight = State()
     reps = State()
     confirm = State()
     after_set = State()
+    quick_set = State()
     wellbeing = State()
     note = State()
     setting = State()
-    edit_plan = State()
-    meal_time = State()
     today = State()
     exercise_goal = State()
-    technique_question = State()
-    technique_feedback = State()
     leaderboard_nick = State()
-    company_video = State()
     leaderboard_weight = State()
     leaderboard_confirm = State()
 
@@ -63,8 +59,13 @@ def numeric(text, low, high):
     return value
 
 
-def say(store, content, uid, key, **values):
-    return content.say(store.user(uid)["coach"], key, **values)
+POINTS_PER_WORKOUT = 10
+POINTS_PER_RANK = 100
+
+
+def rank_text(completed):
+    points = completed * POINTS_PER_WORKOUT
+    return f"⭐ Ранг {1 + points // POINTS_PER_RANK} · {points} очков"
 
 
 def plan(store, content, uid, program_key=None):
@@ -73,25 +74,8 @@ def plan(store, content, uid, program_key=None):
     key = program_key
     if active and not key:
         key = active["program"]
-    entries = store.personal_plan(uid)
-    if not key and entries:
-        key = "personal"
-    if key == "personal":
-        slots = []
-        for entry in entries:
-            exercise = content.exercises[entry["exercise"]]
-            slots.append(
-                {
-                    "group": exercise["group"],
-                    "alternatives": [exercise["id"]],
-                    "sets": entry["sets"],
-                    "reps": entry["reps"],
-                }
-            )
-        program = {"name": "Моя тренировка", "slots": slots}
-    else:
-        if not key:
-            key = "A" if store.completed_count(uid) % 2 == 0 else "B"
-        program = content.adapt(content.programs[key], user)
+    if key not in content.programs:
+        key = "A" if store.completed_count(uid) % 2 == 0 else "B"
+    program = content.adapt(content.programs[key], user)
     exercises, skipped = select_program(program, content.exercises, user["location"], set(user["pain"]))
     return key, program, exercises, skipped

@@ -3,26 +3,33 @@ from __future__ import annotations
 from datetime import date
 from html import escape
 
-from aiogram.types import (
-    BufferedInputFile,
-)
-
 from gymbot.gleb.core import goals
-from gymbot.robert.content import GROUP_NAMES, WORKOUT_UNITS, format_workout_number
-from gymbot.robert.media.cards import celebration, workout_card
+from gymbot.gleb.core.restrictions import INDIVIDUAL_PLAN_NOTICE, requires_individual_plan
+from gymbot.gleb.ui.goals import score
+from gymbot.robert.content import EXPERIENCE_NAMES, GROUP_NAMES, WORKOUT_UNITS, format_workout_number
 
-from .common import Flow, home_button, keyboard, plan, say, screen
-from .goals import score
+from .common import POINTS_PER_WORKOUT, Flow, home_button, keyboard, plan, rank_text, screen
 
 
 async def training(store, content, message, uid, state):
     await state.clear()
+    if requires_individual_plan(store.user(uid)["pain"]):
+        rows = [[("🩹 Проверить ограничения", "nav:pain")], home_button()]
+        if store.active(uid):
+            rows.insert(0, [("✅ Завершить занятие", "finish")])
+            if not store.one("SELECT id FROM sets WHERE workout_id=?", (store.active(uid)["id"],)):
+                rows.insert(0, [("Отменить пустую тренировку", "cancel_empty")])
+        await message.answer(
+            screen("🩹 Нужен индивидуальный подбор", INDIVIDUAL_PLAN_NOTICE), reply_markup=keyboard(rows)
+        )
+        return
     _key, program, exercises, skipped = plan(store, content, uid)
     text = screen(
         "🏋️ " + program["name"],
-        say(store, content, uid, "start"),
+        content.say("start"),
+        "Уровень нагрузки: " + EXPERIENCE_NAMES[store.user(uid)["experience"]],
         "📍 " + content.adaptation["equipment"][store.user(uid)["location"]],
-        "<b>План на занятие</b>\n"
+        "<b>Нажми упражнение и пришли вес + повторы одним сообщением.</b>\n\n<b>План на занятие</b>\n"
         + "\n".join(f"• {escape(ex['name'])} · <b>{ex['sets']} × {ex['reps']}</b>" for ex in exercises),
     )
     if skipped:
@@ -32,7 +39,7 @@ async def training(store, content, message, uid, state):
             + ". Эти группы пропущены."
         )
     rows = [[("🤸 Разминка", "warm:guide")]]
-    rows += [[(ex["name"], "exercise:" + ex["id"])] for ex in exercises]
+    rows += [[("📝 " + ex["name"], "fast:" + ex["id"])] for ex in exercises]
     if store.active(uid):
         rows += [[("✅ Завершить", "finish")]]
         if not store.one("SELECT id FROM sets WHERE workout_id=?", (store.active(uid)["id"],)):
@@ -64,11 +71,11 @@ async def weight_screen(store, content, message, state, uid):
     await message.answer(
         screen(
             "⚖️ Рабочий вес",
-            f"<b>{escape(ex['name'])}</b>\n{say(store, content, uid, 'weight_prompt')}",
+            f"<b>{escape(ex['name'])}</b>\n{content.say('weight_prompt')}",
             f"{escape(ex['weight_hint'])}\nВыбрано: <b>{weight:g} кг</b>",
             "Можно ввести свой вес сообщением, например 12,5."
             if ex["uses_weight"]
-            else "Для этого упражнения записываем только повторы.",
+            else "Для этого упражнения учитываем повторы, без 1RM.",
         ),
         reply_markup=keyboard(rows),
     )
@@ -86,7 +93,7 @@ async def reps_screen(store, content, message, state, uid):
     await message.answer(
         screen(
             "🔢 Сколько повторений?",
-            say(store, content, uid, "reps_prompt"),
+            content.say("reps_prompt"),
             "Выбери кнопку или пришли число от <b>1 до 50</b>.",
             "<i>Оценка 1RM считается только для 1–12 повторов.</i>",
         ),
@@ -120,35 +127,23 @@ async def finish(store, content, message, uid, state, note):
     active = store.active(uid)
     if not active or active["id"] != data.get("workout_id"):
         raise ValueError("Тренировка уже закрыта. Открой /menu.")
-    result = store.finish_workout(uid, data["wellbeing"], note)
+    completed = store.finish_workout(uid, data["wellbeing"], note)
     await state.clear()
     text = (
-        say(store, content, uid, "finished")
-        + f"\nНеделя: {result['progress']}/{result['target']} · Серия: {result['streak']} нед."
+        content.say("finished")
+        + f"\n+{POINTS_PER_WORKOUT} очков\n"
+        + rank_text(completed)
     )
     shared = goals.active_for(store, uid)
     if shared:
         text += "\n\n<b>Совместные цели</b>\n" + "\n".join(score(store, goal) for goal in shared[:3])
         if len(shared) > 3:
             text += "\nОстальные цели — в дневниках друзей."
-    await show_achievements(store, content, message, uid, result["achievements"])
     summary = store.workout_summary(uid, active["id"])
-    await summary_screen(content, message, summary, intro=(text,))
+    await summary_screen(store, content, message, uid, summary, intro=(text,))
 
 
-async def show_achievements(store, content, message, uid, earned):
-    for key in earned:
-        achievement = content.achievements[key]
-        await message.answer_photo(
-            BufferedInputFile(
-                celebration(achievement["title"], achievement["rarity"], achievement["description"]),
-                filename="achievement.png",
-            ),
-            caption=say(store, content, uid, "achievement", title=achievement["title"]),
-        )
-
-
-async def summary_screen(content, message, summary, intro=()):
+async def summary_screen(store, content, message, uid, summary, intro=()):
     if summary is None:
         await message.answer(
             "Здесь появится итог первой завершённой тренировки.",
@@ -187,20 +182,9 @@ async def summary_screen(content, message, summary, intro=()):
         "\n".join(lines).strip(),
         reply_markup=keyboard(
             [
-                [("🖼 Карточка", f"summary_card:{summary['id']}"), ("📈 График", "nav:progress")],
+                [("📈 Прогресс", "nav:progress")],
                 [("Как считаются показатели?", "nav:metrics")],
                 home_button(),
             ]
         ),
-    )
-
-
-async def summary_card_screen(store, content, message, uid, workout_id):
-    summary = store.workout_summary(uid, workout_id)
-    if summary is None:
-        raise ValueError("Этот итог больше недоступен.")
-    names = {key: exercise["name"] for key, exercise in content.exercises.items()}
-    await message.answer_photo(
-        BufferedInputFile(workout_card(summary, names), filename="workout.png"),
-        reply_markup=keyboard([home_button()]),
     )

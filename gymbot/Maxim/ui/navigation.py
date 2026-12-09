@@ -3,24 +3,26 @@ from __future__ import annotations
 import secrets
 from html import escape
 
-from gymbot.gleb.core import leaderboard
-from gymbot.robert.content import COACH_NAMES, format_workout_number
+from gymbot.robert.content import EXPERIENCE_NAMES
 
-from .common import WEEKDAYS, Flow, home_button, keyboard, say, screen
-from .targets import set_label
+from .common import (
+    POINTS_PER_RANK,
+    POINTS_PER_WORKOUT,
+    WEEKDAYS,
+    Flow,
+    home_button,
+    keyboard,
+    rank_text,
+    screen,
+)
 
 
 async def menu(store, content, message, uid, state):
     await state.clear()
-    user = store.user(uid)
-    streak = store.sync_streak(uid)
     text = screen(
         "🏋️ GymBro Bot",
-        f"Твой тренер: <b>{COACH_NAMES[user['coach']]}</b>\n{say(store, content, uid, 'menu')}",
-        f"🎯 Неделя: <b>{streak['progress']}/{streak['target']}</b>\n"
-        f"🔥 Серия: <b>{streak['streak']} нед.</b>\n"
-        f"⭐ Очки: <b>{user['points']}</b> · ❄️ Заморозки: <b>{streak['freezes']}</b>",
-        "Выбери раздел 👇",
+        rank_text(store.completed_count(uid)),
+        content.say("menu"),
     )
     rows = [
         [("🏋️ Тренировки", "nav:workouts")],
@@ -28,7 +30,10 @@ async def menu(store, content, message, uid, state):
         [("📚 Знания и питание", "nav:knowledge")],
         [("👥 Сообщество", "nav:community")],
         [("⚙️ Настройки", "nav:settings")],
+        [("👨‍💻 Авторы", "about:list")],
     ]
+    if store.active(uid):
+        rows.insert(0, [("⚡ Записать подход", "nav:train")])
     await message.answer(text, reply_markup=keyboard(rows))
 
 
@@ -36,13 +41,13 @@ async def menu_section(store, message, uid, page):
     sections = {
         "workouts": (
             "🏋️ Тренировки",
-            "Выбери обычную тренировку, случайный вариант или программу по мотивам известных атлетов.",
+            "Выбери тренировку, настрой уровень нагрузки или попробуй программу по мотивам известных атлетов.",
             [
                 [("▶ Продолжить тренировку" if store.active(uid) else "▶ Начать тренировку", "nav:train")],
-                [("🎲 Случайная тренировка", "today:pick")],
+                [("🎰 Рандомная тренировка", "today:menu")],
+                [("💪 Уровень нагрузки", "level:menu")],
                 [("⭐ Тренировки звёзд", "star:list")],
                 [("🤸 Разминка", "warm:guide")],
-                [("🗓 Мой план и рацион", "plans:menu")],
                 [("🩹 Ограничения", "nav:pain")],
             ],
         ),
@@ -52,9 +57,8 @@ async def menu_section(store, message, uid, page):
             [
                 [("📋 Итог занятия", "nav:summary")],
                 [("🎯 Мои цели", "target:list")],
-                [("🗓 Моя неделя", "week:current")],
                 [("📈 Прогресс", "nav:progress")],
-                [("🏆 Достижения", "nav:achievements")],
+                [("🏅 Ранги", "nav:ranks")],
             ],
         ),
         "knowledge": (
@@ -62,10 +66,10 @@ async def menu_section(store, message, uid, page):
             "Короткие гайды, техника упражнений и советы с источниками.",
             [
                 [("🧭 С чего начать", "nav:quickstart")],
-                [("📚 Упражнения", "nav:library")],
-                [("🧠 Проверь технику", "skill:menu")],
+                [("📚 Гайды", "guide:list")],
+                [("📡 Спортивные каналы", "channels:list")],
+                [("🏋️ Упражнения", "nav:library")],
                 [("🥗 Питание", "food:topics")],
-                [("💊 Спортпит", "supp:menu")],
                 [("❓ Помощь", "nav:help")],
             ],
         ),
@@ -74,7 +78,6 @@ async def menu_section(store, message, uid, page):
             "Тренируйся вместе с друзьями и смотри общий рейтинг.",
             [
                 [("👥 Друзья", "friend:list:0")],
-                [("Мои компании", "co:list:0")],
                 [("🏆 Лидерборд", "board:menu")],
             ],
         ),
@@ -88,7 +91,7 @@ async def quickstart(store, message, uid):
     focus = {
         "strength": "Силовая цель: записывай подходы и сравнивай свои результаты.",
         "muscle": "Набор мышц: сочетай посильные тренировки, еду и восстановление.",
-        "health": "Привычка к движению: начни с удобного ритма и отслеживай самочувствие.",
+        "health": "Поддержание формы: посильные регулярные занятия и внимание к самочувствию.",
     }[goal]
     await message.answer(
         screen(
@@ -102,7 +105,6 @@ async def quickstart(store, message, uid):
             [
                 [("🏋️ К тренировкам", "nav:workouts")],
                 [("🥗 О питании", "food:topics")],
-                [("🧠 Проверить технику", "skill:menu")],
                 [("← К знаниям", "nav:knowledge")],
                 home_button(),
             ]
@@ -115,7 +117,8 @@ async def settings(store, message, uid):
     await message.answer(
         screen(
             "⚙️ Настройки",
-            f"<b>Профиль</b>\nТренер: {COACH_NAMES[user['coach']]}\nВес тела: <b>{user['weight']:g} кг</b>",
+            f"<b>Профиль</b>\nВес тела: <b>{user['weight']:g} кг</b>",
+            f"Уровень нагрузки: <b>{EXPERIENCE_NAMES[user['experience']]}</b>",
             f"<b>Расписание</b>\nДни: {', '.join(WEEKDAYS[i] for i in user['weekdays'])}\n"
             f"Время: <b>{user['reminder_time']}</b> · {escape(user['timezone'])}",
             f"🔔 Напоминания: <b>{'включены' if user['reminders'] else 'выключены'}</b>",
@@ -123,10 +126,11 @@ async def settings(store, message, uid):
         ),
         reply_markup=keyboard(
             [
-                [("Сменить тренера", "settings:coach"), ("Вес тела", "settings:weight")],
+                [("Вес тела", "settings:weight")],
+                [("💪 Уровень нагрузки", "level:menu")],
                 [("Дни недели", "settings:weekdays"), ("Время", "settings:time")],
                 [("Часовой пояс", "settings:timezone"), ("Вкл/выкл напоминания", "settings:toggle")],
-                [("📋 Мои данные", "settings:export"), ("Удалить профиль", "settings:delete")],
+                [("Удалить профиль", "settings:delete")],
                 home_button(),
             ]
         ),
@@ -147,35 +151,6 @@ async def weekday_screen(message, state):
     )
 
 
-async def my_data(store, content, message, uid):
-    user = store.user(uid)
-    blocks = [
-        f"Рост: {format_workout_number(user['height'])} см\nВес: {format_workout_number(user['weight'])} кг"
-    ]
-    sets = []
-    singles = []
-    for key, exercise in content.exercises.items():
-        name = escape(exercise["name"])
-        best = store.best_completed_set(uid, key)
-        if best:
-            sets.append(f"{name} — {set_label(best['weight'], best['reps'])}")
-        if exercise["uses_weight"]:
-            single = leaderboard.single(store, uid, key)
-            if single:
-                singles.append(f"{name} — {format_workout_number(single['weight'])} кг")
-
-    if sets:
-        blocks.append("<b>Лучшие подходы из завершённых тренировок</b>\n" + "\n".join(sets))
-    if singles:
-        blocks.append("<b>Твои максимумы на один повтор, указанные вручную</b>\n" + "\n".join(singles))
-    if not sets and not singles:
-        blocks.append("Силовых результатов пока нет. Запиши подход и заверши тренировку.")
-    await message.answer(
-        screen("📋 Мои данные", *blocks),
-        reply_markup=keyboard([[("← Настройки", "nav:settings")]]),
-    )
-
-
 async def delete_screen(message, state):
     token = secrets.token_hex(12)
     await state.set_state(Flow.setting)
@@ -183,7 +158,7 @@ async def delete_screen(message, state):
     await message.answer(
         screen(
             "🗑 Удаление профиля",
-            "Будут удалены анкета, подходы, достижения, цели и история.",
+            "Будут удалены анкета, подходы, цели и история.",
             "<b>Это действие нельзя отменить.</b>",
         ),
         reply_markup=keyboard([[("Удалить всё", "delete_confirm:" + token)], home_button()]),
@@ -192,16 +167,14 @@ async def delete_screen(message, state):
 
 async def help_screen(store, content, message, uid):
     await message.answer(
-        "<b>❓ Как пользоваться ботом</b>\n\n" + say(store, content, uid, "help") + "\n\n"
+        "<b>❓ Как пользоваться ботом</b>\n\n" + content.say("help") + "\n\n"
         "<b>Три шага</b>\n1. Открой тренировку и упражнение.\n2. Укажи вес и повторы, сохрани подход.\n"
         "3. Заверши тренировку и отметь самочувствие.\n\n"
         "<b>💪 Расчёт силы</b>\n1RM — расчётная оценка, не задание поднять максимум. "
         "Эпли: вес × (1 + повторы/30). Бржицки: вес × 36/(37 − повторы). "
         "При одном повторе обе оценки равны весу. Основная шкала — Эпли, 1–12 повторов.\n\n"
-        "<b>Очки и регулярность</b>\nОчки (+1 за подход, +10 за первую завершённую тренировку дня) "
-        "на силу не влияют. Серия — недели с выполненной целью по разным дням. "
-        "Одна автоматическая заморозка сохраняет начатую серию при пропуске недели.\n\n"
-        "<b>Команды</b>\n/menu — меню · /cancel — выйти из диалога\n/privacy — данные · /export — мои показатели · /delete — удаление.",
+        f"<b>Ранг</b>\n+{POINTS_PER_WORKOUT} очков за тренировку. Каждые {POINTS_PER_RANK} очков дают новый ранг.\n\n"
+        "<b>Команды</b>\n/menu — меню · /cancel — выйти из диалога\n/privacy — данные · /delete — удаление.",
         reply_markup=keyboard([home_button()]),
     )
 
