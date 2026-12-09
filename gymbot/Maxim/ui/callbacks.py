@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from contextlib import suppress
-from html import escape
 
 from aiogram.exceptions import TelegramAPIError
 from aiogram.fsm.context import FSMContext
@@ -186,131 +185,178 @@ async def callback(query, state, store, content): # обработчик наж�
         elif action == "finish":
             await finish(store, content, message, uid, state)
 
-        elif current == Flow.wellbeing.state and action.isdigit():
-            await state.update_data(wellbeing=int(action))
-            await state.set_state(Flow.note)
-            await message.answer(
-                screen(
-                    "📝 Заметка о тренировке",
-                    content.say("note"),
-                    "<i>До 500 символов. Можно пропустить.</i>",
-                ),
-                reply_markup=keyboard([[("Пропустить", "skip_note")]]),
-            )
-        elif action == "skip_note":
-            await finish(store, content, message, uid, state, "")
-        elif action.startswith("settings:"):
+        elif action.startswith("settings:"): #настройки
             await open_setting(store, message, uid, state, action)
-        elif action.startswith("day:"):
+
+        elif action.startswith("day:"):# для выбора дня недели
             day = int(action.removeprefix("day:"))
-            await state.update_data(weekdays=toggle_choice(data["weekdays"], day))
+            vibrannie = toggle_choice(data["weekdays"], day)# добавляем день, если он еще не выбран
+            await state.update_data(weekdays=vibrannie)
             await weekday_screen(message, state)
-        elif action == "days_done":
-            weekdays = data["weekdays"]
-            if not weekdays:
-                raise ValueError("Выбери хотя бы один день.")
-            store.update_user(uid, weekdays=weekdays, days=len(weekdays))
-            await state.clear()
-            await settings(store, message, uid)
-        elif action.startswith("delete_confirm:"):
-            if (
-                current != Flow.setting.state
-                or data.get("setting") != "delete"
-                or action.split(":")[1] != data.get("delete_token")
-            ):
-                raise ValueError("Подтверждение устарело. Используй /delete.")
+
+        elif action == "delete_profile":
             store.delete_user(uid)
             await state.clear()
-            await message.answer("Профиль и связанные записи удалены. Начать заново: /start")
+            await message.answer(
+                "Профиль и связанные записи удалены. Начать заново: /start"
+            )
         else:
             raise ValueError("Кнопка устарела. Открой /menu.")
+
     except (ValueError, KeyError) as exc:
-        await message.answer(screen("💬 Подсказка", escape(str(exc))))
+        error = str(exc)
+        await message.answer(error)
         return
 
-    # Новый экран уже отправлен. Telegram может запретить удаление старого сообщения.
-    if message.from_user and message.from_user.id == query.bot.id:
-        with suppress(TelegramAPIError):
-            await message.delete()
+    #Для удаления предыдущих сообщений
+    if message.from_user and message.from_user.id == query.bot.id: # если предыдущее сообщение отправил бот будем его удалять
+        with suppress(TelegramAPIError): # если будет ошибка при удалении скипаем её
+            await message.delete() # удаляем старое сообщение
 
 
-def toggle_choice(choices, value):
-    selected = list(choices)
-    if value in selected:
+def toggle_choice(choices, value): # функция для меню где что-то отмечаем
+    copy = list(choices) # копируем список для безопасности
+    if value in copy: # соответственно если номер кнопки есть в списке удаляем его, если нет то добавляем
         selected.remove(value)
     else:
         selected.append(value)
     return sorted(selected)
 
 
-async def open_menu_page(store, content, message, uid, state, action):
+async def open_menu_page(store, content, message, uid, state, action):#открываем то, что запросили
     await state.clear()
-    page = action.removeprefix("nav:")
-    if page == "menu":
+    check = action.removeprefix("nav:") # смотрим, что попросили открыть
+    if check == "menu":
         await menu(store, content, message, uid, state)
-    elif page in {"workouts", "results", "knowledge", "community"}:
-        await menu_section(store, message, uid, page)
-    elif page == "quickstart":
+
+    elif check in {"workouts", "results", "knowledge", "community"}:
+        await menu_section(store, message, uid, check) # показываем, что открыть в меню
+
+    elif check == "quickstart":
         await quickstart(store, message, uid)
-    elif page == "train":
+
+    elif check == "train":
         await training(store, content, message, uid, state)
-    elif page == "summary":
+
+    elif check == "summary": # итог тренировки
         await summary_screen(store, content, message, uid, store.workout_summary(uid))
-    elif page == "metrics":
+
+    elif check == "metrics":
         await metrics_screen(message)
-    elif page == "library":
-        await message.answer(
-            screen(
-                "🏋️ Упражнения", "Выбери группу мышц. В карточке найдёшь технику, подсказки и свой прогресс."
-            ),
-            reply_markup=keyboard(
-                [[(name, "group:" + key)] for key, name in GROUP_NAMES.items()] + [home_button()]
-            ),
-        )
-    elif page == "ranks":
-        await message.answer(rank_text(store.completed_count(uid)), reply_markup=keyboard([home_button()]))
-    elif page == "progress":
-        lines = [
-            f"{week['week']} · занятий: {week['count']} · {format_workout_number(week['volume'])} кг·повт."
-            for week in store.weekly_stats(uid) if week["count"]
-        ]
-        await message.answer(
-            screen("📈 Прогресс по неделям", "\n".join(lines) or "Пока нет завершённых тренировок."),
-            reply_markup=keyboard([[("История упражнения", "history:choose")], home_button()]),
-        )
-    elif page == "pain":
-        user = store.user(uid)
-        await state.set_state(Flow.pain)
-        await state.set_data({"pain": user["pain"], "pain_context": "settings"})
+
+    elif check == "library":
+        glav = "🏋️ Упражнения"
+        opisanie = "Выбери группу мышц. В карточке найдёшь технику, подсказки и свой прогресс."
+        text = screen(glav, opisanie) #соединяем в одно
+
+        rows = []
+        for key, name in GROUP_NAMES.items(): # перебираем все упражнения
+            name1 = "group:" + key
+            button = (name, name1) # что получит бот
+            row = [button]
+            rows.append(row) # добавляем в общий ряд
+
+        row2 = home_button() # настала пора возвращаться домой
+        rows.append(row2)
+
+        markup = keyboard(rows)
+        await message.answer(text, reply_markup=markup)
+
+    elif check == "ranks":
+        ending = store.completed_count(uid) # ckok trenirovok iz sql
+        text = rank_text(ending) #текст и ранг для его количества тренировок
+        row = home_button()
+        markup = keyboard([row]) # кнопка возврата в меню
+        await message.answer(text, reply_markup=markup)
+
+    elif check == "progress":
+        weeks = store.weekly_stats(uid) # берем количество недель из sql
+        lines = []
+
+        for week in weeks:
+            count = week["count"] # заносим в словарь данные за неделю
+            if count == 0:
+                continue
+
+            first_day = week["week"] # первый день недели
+            kg = week["volume"] # считает тоннаж
+            volume = int(kg)
+
+            line = f"{week_date} · занятий: {count} · {volume} кг·повт."
+            lines.append(line)
+
+        if lines:
+            description = "\n".join(lines)#красивенько делаем по строкам каждаяя на новой
+        else:
+            description = "Пока нет завершённых тренировок."
+
+        title = "📈 Прогресс по неделям"
+        text = screen(title, description)
+
+        history_button = ("История упражнения", "history:choose")
+        history_row = [history_button]
+        row = home_button()
+
+        rows = [history_row, row]
+        markup = keyboard(rows)
+
+        await message.answer(text, reply_markup=markup)
+
+    elif check == "pain":
+        user = store.user(uid) # берем данные из скбюл
+        await state.set_data({"pain": user["pain"], "pain_context": "settings"}) # сохраняем то, что изначально есть
         await pain_screen(content, message, state)
-    elif page == "settings":
+
+    elif check == "settings":
         await settings(store, message, uid)
-    elif page == "help":
+
+    elif check == "help":
         await help_screen(store, content, message, uid)
+
     else:
         raise ValueError("Кнопка устарела. Открой /menu.")
 
 
 async def open_setting(store, message, uid, state, action):
-    user = store.user(uid)
-    field = action.removeprefix("settings:")
+    user = store.user(uid) # берем данные чела из скбюл
+    field = action.removeprefix("settings:") # понимаем какую секцию брать
     await state.clear()
     if field == "toggle":
-        store.update_user(uid, reminders=int(not user["reminders"]))
+        #вкл/выкл напоминания
+        current_reminders = user["reminders"]
+
+        if current_reminders == 1:
+            new_reminders = 0
+        else:
+            new_reminders = 1
+
+        store.update_user(uid, reminders=new_reminders)
         await settings(store, message, uid)
+
     elif field == "delete":
         await delete_screen(message, state)
+
     elif field in {"weight", "time", "timezone", "weekdays"}:
-        await state.set_state(Flow.setting)
-        await state.set_data({"setting": field, "weekdays": user["weekdays"]})
+
+        saved_days = user["weekdays"]
+        dialog_data = {
+            "setting": field,
+            "weekdays": saved_days,
+        } # на всякий случай сохраняем данные до изменений
+        await state.set_data(dialog_data)
+
         prompts = {
             "weight": "Введи актуальный вес тела в кг (25–350).",
             "time": "Время напоминания в формате ЧЧ:ММ, например 18:30.",
             "timezone": "Введи часовой пояс IANA, например Europe/Moscow или Asia/Yekaterinburg.",
         }
+
         if field == "weekdays":
             await weekday_screen(message, state)
         else:
-            await message.answer(prompts[field], reply_markup=keyboard([home_button()]))
+            text = prompts[field]
+            row = home_button()
+            markup = keyboard([row])
+            await message.answer(text, reply_markup=markup)
     else:
         raise ValueError("Кнопка устарела. Открой /menu.")
