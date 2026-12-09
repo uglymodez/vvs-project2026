@@ -5,6 +5,10 @@ from datetime import datetime, timezone
 from aiogram.exceptions import TelegramAPIError, TelegramForbiddenError, TelegramRetryAfter
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
+from gymbot.gleb.core.restrictions import INDIVIDUAL_PLAN_NOTICE, requires_individual_plan
+
+from .ui.common import screen
+
 logger = logging.getLogger(__name__)
 
 
@@ -13,22 +17,17 @@ async def send_due(bot, store, content, now=None):
         user = store.user(uid)
         if not user:
             continue
-        if kind == "meal":
-            meal = store.meal_plan(uid)
-            if not meal:
-                continue
-            text = "Твой рацион на сегодня\n" + content.meal_text(meal["diet"])
-            label, action = "Посмотреть рацион", "plans:menu"
-        elif kind == "pain_review":
-            text = content.say(user["coach"], kind)
+        if kind == "pain_review":
+            text = screen("🩹 Проверим ограничения?", content.say(kind))
+            label, action = "Проверить ограничения", "nav:pain"
+        elif requires_individual_plan(user["pain"]):
+            text = screen("🩹 Ограничения нагрузки", INDIVIDUAL_PLAN_NOTICE)
             label, action = "Проверить ограничения", "nav:pain"
         else:
-            text = content.say(user["coach"], kind)
-            for item in store.personal_plan(uid):
-                exercise = content.exercises[item["exercise"]]
-                if set(user["pain"]).intersection(exercise["loads"]):
-                    continue
-                text += f"\n{exercise['name']} · {item['sets']} × {item['reps']}"
+            text = screen(
+                "🏋️ Время для тренировки" if kind == "reminder" else "👋 Вернёмся к тренировкам?",
+                content.say(kind),
+            )
             label, action = "К тренировке", "nav:train"
         button = InlineKeyboardButton(text=label, callback_data=action)
         keyboard = InlineKeyboardMarkup(inline_keyboard=[[button]])

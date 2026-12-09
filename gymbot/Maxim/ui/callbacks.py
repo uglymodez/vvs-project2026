@@ -7,48 +7,46 @@ from html import escape
 from aiogram.exceptions import TelegramAPIError
 from aiogram.fsm.context import FSMContext
 from aiogram.types import (
-    BufferedInputFile,
     CallbackQuery,
     Message,
 )
 
-from gymbot.gleb.core.store import utcnow
-from gymbot.robert.content import COACH_NAMES, GROUP_NAMES, PAIN_NAMES
-from gymbot.robert.guides.celebrity import celebrity_action
-from gymbot.robert.guides.library import exercise_action
-from gymbot.robert.guides.nutrition import nutrition_action
-from gymbot.robert.guides.supplements import supplement_action
-from gymbot.robert.guides.technique_quiz import quiz_action
-from gymbot.robert.guides.warmup import warmup_action
-from gymbot.robert.media.chart import progress_chart
-from gymbot.robert.media.history import history_action
-from gymbot.robert.media.week_report import week_action
+from gymbot.gleb.core import utcnow
+from gymbot.gleb.core.restrictions import INDIVIDUAL_PLAN_NOTICE, exercise_available, requires_individual_plan
+from gymbot.gleb.ui.friends import friends_action
+from gymbot.gleb.ui.goals import goal_action
+from gymbot.gleb.ui.leaderboard import board_action
+from gymbot.robert.content import GROUP_NAMES, PAIN_NAMES, format_workout_number
+from gymbot.robert.ui.authors import authors_action
+from gymbot.robert.ui.celebrity import celebrity_action
+from gymbot.robert.ui.channels import channels_action
+from gymbot.robert.ui.guides import guide_action
+from gymbot.robert.ui.history import history_action
+from gymbot.robert.ui.levels import level_action
+from gymbot.robert.ui.library import exercise_action
+from gymbot.robert.ui.nutrition import nutrition_action
+from gymbot.robert.ui.onboarding import onboarding_options, onboarding_order, onboarding_question, pain_screen
+from gymbot.robert.ui.supplements import supplement_action
+from gymbot.robert.ui.targets import target_action
+from gymbot.robert.ui.today import today_action
+from gymbot.robert.ui.warmup import warmup_action
 
-from .common import Flow, home_button, keyboard, plan, say, screen
-from .companies import company_action
-from .friends import friends_action
-from .goals import goal_action
-from .leaderboard import board_action
+from .common import Flow, home_button, keyboard, plan, rank_text, screen
+from .fast_log import fast_action
 from .navigation import (
     delete_screen,
     help_screen,
     menu,
     menu_section,
     metrics_screen,
-    my_data,
     quickstart,
     settings,
     weekday_screen,
 )
-from .onboarding import pain_screen, quiz_options, quiz_order, quiz_question
-from .plans import choose
-from .targets import target_action
-from .today import today_action
 from .workout import (
     confirm_set,
     finish,
     reps_screen,
-    summary_card_screen,
     summary_screen,
     training,
     weight_screen,
@@ -65,29 +63,29 @@ async def callback(query: CallbackQuery, state: FSMContext, store, content):
     try:
         if action.startswith("q:"):
             _, step, value = action.split(":", 2)
-            if current != Flow.quiz.state or data.get("step") != step or step not in quiz_options:
+            if current != Flow.onboarding.state or data.get("step") != step or step not in onboarding_options:
                 raise ValueError("Этот вопрос уже закрыт. Продолжи с последнего сообщения или нажми /start.")
-            if value not in dict(quiz_options[step]):
+            if value not in dict(onboarding_options[step]):
                 raise ValueError("Неизвестный вариант ответа.")
             await state.update_data(**{step: int(value) if step == "days" else value})
-            if step == "coach":
-                await message.answer(screen("🤝 Тренер на связи", content.say(value, "coach_selected")))
-            await quiz_question(content, message, state, quiz_order[quiz_order.index(step) + 1])
+            await onboarding_question(content, message, state, onboarding_order[onboarding_order.index(step) + 1])
         elif action.startswith("pain:"):
             if current != Flow.pain.state:
                 raise ValueError("Открой режим «Болит» заново.")
-            coach = data.get("coach") or user["coach"]
-            if action.startswith("pain:toggle:"):
+            if action == "pain:none":
+                await state.update_data(pain=[])
+                await pain_screen(content, message, state)
+            elif action.startswith("pain:toggle:"):
                 key = action.split(":")[-1]
                 if key not in PAIN_NAMES:
                     raise ValueError("Неизвестная зона.")
                 selected = set(data["pain"])
                 selected.symmetric_difference_update({key})
                 await state.update_data(pain=sorted(selected))
-                await pain_screen(content, message, state, coach)
+                await pain_screen(content, message, state)
             elif action == "pain:done":
-                if data["pain_context"] == "quiz":
-                    await quiz_question(content, message, state, "goal")
+                if data["pain_context"] == "onboarding":
+                    await onboarding_question(content, message, state, "goal")
                 else:
                     selected = data["pain"]
                     store.update_user(
@@ -97,7 +95,7 @@ async def callback(query: CallbackQuery, state: FSMContext, store, content):
                         if set(selected) != set(user["pain"])
                         else user["pain_since"],
                     )
-                    await message.answer(say(store, content, uid, "pain_saved"))
+                    await message.answer(content.say("pain_saved"))
                     await training(store, content, message, uid, state)
             else:
                 raise ValueError("Кнопка устарела. Открой /menu.")
@@ -106,8 +104,17 @@ async def callback(query: CallbackQuery, state: FSMContext, store, content):
                 await exercise_action(store, content, message, uid, action)
             else:
                 await message.answer("Сначала заполни анкету: /start")
-        elif action.startswith("co:"):
-            await company_action(store, content, message, uid, state, action)
+        elif action.startswith("about:"):
+            await state.clear()
+            await authors_action(content, message, action)
+        elif action.startswith("guide:"):
+            await state.clear()
+            await guide_action(content, message, action)
+        elif action.startswith("channels:"):
+            await state.clear()
+            await channels_action(content, message, action)
+        elif action.startswith("level:"):
+            await level_action(store, content, message, uid, state, action)
         elif action.startswith("friend:"):
             await state.clear()
             await friends_action(store, content, message, uid, action)
@@ -115,8 +122,6 @@ async def callback(query: CallbackQuery, state: FSMContext, store, content):
             await goal_action(store, message, uid, action)
         elif action.startswith("board:"):
             await board_action(store, content, message, uid, state, action)
-        elif action.startswith("plans:"):
-            await choose(store, content, message, uid, state, action)
         elif action.startswith("food:"):
             await state.clear()
             await nutrition_action(store, content, message, uid, action)
@@ -126,6 +131,8 @@ async def callback(query: CallbackQuery, state: FSMContext, store, content):
         elif action.startswith("star:"):
             await celebrity_action(store, content, message, uid, state, action)
         elif action.startswith("warm:"):
+            if requires_individual_plan(user["pain"]):
+                raise ValueError(INDIVIDUAL_PLAN_NOTICE)
             await warmup_action(message, state, action)
         elif action.startswith("today:"):
             await today_action(store, content, message, uid, state, action)
@@ -134,15 +141,8 @@ async def callback(query: CallbackQuery, state: FSMContext, store, content):
             await history_action(store, content, message, uid, action)
         elif action.startswith("target:"):
             await target_action(store, content, message, uid, state, action)
-        elif action.startswith("skill:"):
-            await quiz_action(store, content, message, uid, state, action)
-        elif action.startswith("week:"):
-            await state.clear()
-            await week_action(store, content, message, uid, action)
         elif action.startswith("nav:"):
             await open_menu_page(store, content, message, uid, state, action)
-        elif action.startswith("summary_card:"):
-            await summary_card_screen(store, content, message, uid, int(action.split(":", 1)[1]))
         elif action.startswith("group:"):
             group = action.split(":", 1)[1]
             if group not in GROUP_NAMES:
@@ -159,7 +159,7 @@ async def callback(query: CallbackQuery, state: FSMContext, store, content):
                 ),
             )
         elif action.startswith(("exercise:", "video:")):
-            await state.clear()
+            # Просмотр техники не сбрасывает выбранное упражнение и ввод подхода.
             await exercise_action(store, content, message, uid, action)
         elif action == "begin":
             key, _, exercises, _ = plan(store, content, uid)
@@ -167,12 +167,14 @@ async def callback(query: CallbackQuery, state: FSMContext, store, content):
                 raise ValueError("С учётом ограничений нет доступных упражнений.")
             store.start_workout(uid, key)
             await training(store, content, message, uid, state)
+        elif action.startswith(("fast:", "repeat:")):
+            await fast_action(store, content, message, uid, state, action)
         elif action.startswith("log:"):
             key = action.split(":", 1)[1]
             if key not in content.exercises:
                 raise ValueError("Неизвестное упражнение.")
             ex = content.exercises[key]
-            if set(user["pain"]).intersection(ex["loads"]) or user["location"] not in ex["locations"]:
+            if not exercise_available(ex, user["location"], user["pain"]):
                 raise ValueError("Упражнение сейчас недоступно с учётом места и ограничений.")
             if not store.active(uid):
                 store.start_workout(uid, plan(store, content, uid)[0])
@@ -200,7 +202,7 @@ async def callback(query: CallbackQuery, state: FSMContext, store, content):
             await state.set_state(Flow.wellbeing)
             await state.set_data({"workout_id": active["id"]})
             await message.answer(
-                screen("🌿 Как ты после тренировки?", say(store, content, uid, "finish")),
+                screen("🌿 Как ты после тренировки?", content.say("finish")),
                 reply_markup=keyboard(
                     [
                         [(str(i), f"well:{active['id']}:{i}") for i in range(1, 6)],
@@ -220,7 +222,7 @@ async def callback(query: CallbackQuery, state: FSMContext, store, content):
             await message.answer(
                 screen(
                     "📝 Заметка о тренировке",
-                    say(store, content, uid, "note"),
+                    content.say("note"),
                     "<i>До 500 символов. Можно пропустить.</i>",
                 ),
                 reply_markup=keyboard([[("Пропустить", f"skip_note:{workout}")]]),
@@ -230,14 +232,7 @@ async def callback(query: CallbackQuery, state: FSMContext, store, content):
                 raise ValueError("Эта тренировка уже закрыта.")
             await finish(store, content, message, uid, state, "")
         elif action.startswith("settings:"):
-            await open_setting(store, content, message, uid, state, action)
-        elif action.startswith("coach:"):
-            coach = action.split(":", 1)[1]
-            if coach not in COACH_NAMES:
-                raise ValueError("Неизвестный тренер.")
-            store.update_user(uid, coach=coach)
-            await message.answer(say(store, content, uid, "coach_changed"))
-            await menu(store, content, message, uid, state)
+            await open_setting(store, message, uid, state, action)
         elif action.startswith("day:") or action == "days_done":
             if current != Flow.setting.state or data.get("setting") != "weekdays":
                 raise ValueError("Открой настройку расписания заново.")
@@ -290,40 +285,33 @@ async def open_menu_page(store, content, message, uid, state, action):
     elif page == "train":
         await training(store, content, message, uid, state)
     elif page == "summary":
-        await summary_screen(content, message, store.workout_summary(uid))
+        await summary_screen(store, content, message, uid, store.workout_summary(uid))
     elif page == "metrics":
         await metrics_screen(message)
     elif page == "library":
         await message.answer(
             screen(
-                "📚 Упражнения", "Выбери группу мышц. В карточке найдёшь технику, подсказки и свой прогресс."
+                "🏋️ Упражнения", "Выбери группу мышц. В карточке найдёшь технику, подсказки и свой прогресс."
             ),
             reply_markup=keyboard(
                 [[(name, "group:" + key)] for key, name in GROUP_NAMES.items()] + [home_button()]
             ),
         )
+    elif page == "ranks":
+        await message.answer(rank_text(store.completed_count(uid)), reply_markup=keyboard([home_button()]))
     elif page == "progress":
-        await message.answer_photo(
-            BufferedInputFile(progress_chart(store.weekly_stats(uid)), filename="progress.png"),
-            caption="Объём учитывает введённый внешний вес. Для гантелей — вес одной; "
-            "упражнения без веса дают 0 кг·повт. Сравнивай недели с похожим набором упражнений.",
-            reply_markup=keyboard([[("📊 График упражнения", "history:choose")], home_button()]),
+        lines = [
+            f"{week['week']} · занятий: {week['count']} · {format_workout_number(week['volume'])} кг·повт."
+            for week in store.weekly_stats(uid) if week["count"]
+        ]
+        await message.answer(
+            screen("📈 Прогресс по неделям", "\n".join(lines) or "Пока нет завершённых тренировок."),
+            reply_markup=keyboard([[("История упражнения", "history:choose")], home_button()]),
         )
-    elif page == "achievements":
-        earned = {r["key"] for r in store.all("SELECT key FROM achievements WHERE user_id=?", (uid,))}
-        lines = ["<b>🏆 Твои достижения</b>"]
-        for key, ach in content.achievements.items():
-            if ach["secret"] and key not in earned:
-                lines.append("🔒 Секретное достижение")
-            else:
-                lines.append(
-                    f"{'✅' if key in earned else '▫️'} <b>{escape(ach['title'])}</b> · {escape(ach['rarity'])}\n{escape(ach['description'])}"
-                )
-        await message.answer("\n\n".join(lines), reply_markup=keyboard([home_button()]))
     elif page == "pain":
         await state.set_state(Flow.pain)
         await state.set_data({"pain": user["pain"], "pain_context": "settings"})
-        await pain_screen(content, message, state, user["coach"])
+        await pain_screen(content, message, state)
     elif page == "settings":
         await settings(store, message, uid)
     elif page == "help":
@@ -368,17 +356,14 @@ async def handle_set_button(store, content, message, uid, state, action):
         if result["duplicate"]:
             raise ValueError("Этот подход уже записан.")
         await state.set_state(Flow.after_set)
-        text = screen("✅ Подход сохранён", say(store, content, uid, "set_saved", rest=ex["rest_seconds"]))
+        text = screen("✅ Подход сохранён", content.say("set_saved", rest=ex["rest_seconds"]))
         if result["epley"] is not None:
             text += f"\n\n1RM Эпли: <b>{result['epley']:.1f} кг</b>\nБржицки: {result['brzycki']:.1f} кг"
             text += f"\nОтносительная сила: {result['epley'] / user['weight']:.2f} веса тела"
             if result["pr"]:
-                text += "\n" + say(store, content, uid, "pr")
+                text += "\n" + content.say("pr")
         else:
-            text += "\nОценку 1RM считаем для 1–12 повторений с внешним весом."
-        for key in result["achievements"]:
-            title = escape(content.achievements[key]["title"])
-            text += "\n🏆 " + say(store, content, uid, "achievement", title=title)
+            text += "\nОценку 1RM считаем при 1–12 повторениях с внешним весом."
         if result["reached_goal"]:
             text += "\n🎯 Личная цель выполнена!"
         await message.answer(
@@ -398,22 +383,13 @@ async def handle_set_button(store, content, message, uid, state, action):
         raise ValueError("Шаг уже закрыт. Используй последнюю кнопку или /menu.")
 
 
-async def open_setting(store, content, message, uid, state, action):
+async def open_setting(store, message, uid, state, action):
     user = store.user(uid)
     field = action.split(":", 1)[1]
     await state.clear()
-    if field == "coach":
-        await message.answer(
-            "Кто будет тренером?",
-            reply_markup=keyboard(
-                [[(name, "coach:" + key)] for key, name in COACH_NAMES.items()] + [home_button()]
-            ),
-        )
-    elif field == "toggle":
+    if field == "toggle":
         store.update_user(uid, reminders=int(not user["reminders"]))
         await settings(store, message, uid)
-    elif field == "export":
-        await my_data(store, content, message, uid)
     elif field == "delete":
         await delete_screen(message, state)
     elif field in {"weight", "time", "timezone", "weekdays"}:
@@ -425,8 +401,6 @@ async def open_setting(store, content, message, uid, state, action):
             "timezone": "Введи часовой пояс IANA, например Europe/Moscow или Asia/Yekaterinburg.",
         }
         if field == "weekdays":
-            # Evaluate old weeks and freeze this week's target before changing the goal.
-            store.sync_streak(uid)
             await weekday_screen(message, state)
         else:
             await message.answer(prompts[field], reply_markup=keyboard([home_button()]))

@@ -7,21 +7,18 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from aiogram.filters import CommandObject
 from aiogram.fsm.context import FSMContext
 from aiogram.types import (
-    BufferedInputFile,
     Message,
 )
 
-from gymbot.robert.content import BRAND_DIR
-from gymbot.robert.guides.library import exercise_screen
+from gymbot.gleb.ui.friends import show_invite
+from gymbot.gleb.ui.leaderboard import board_input
+from gymbot.robert.ui.library import exercise_screen
+from gymbot.robert.ui.onboarding import onboarding_question
+from gymbot.robert.ui.targets import save_target
 
-from .common import Flow, numeric, say, screen
-from .companies import preview, receive_video
-from .friends import show_invite
-from .leaderboard import board_input
-from .navigation import delete_screen, help_screen, menu, my_data, settings
-from .onboarding import quiz_question
-from .plans import save_input
-from .targets import save_target
+from .common import Flow, numeric, screen
+from .fast_log import fast_input
+from .navigation import delete_screen, help_screen, menu, settings
 from .workout import confirm_set, finish, reps_screen
 
 
@@ -29,16 +26,13 @@ async def start(message: Message, state: FSMContext, command: CommandObject, sto
     uid = message.from_user.id
     await state.clear()
     payload = command.args or ""
-    if payload.startswith(("f_", "c_")):
+    if payload.startswith("f_"):
         token = payload[2:]
         if store.user(uid):
-            if payload.startswith("c_"):
-                await preview(store, message, uid, token)
-            else:
-                await show_invite(store, message, uid, token)
+            await show_invite(store, message, uid, token)
             return
         if re.fullmatch(r"[A-Za-z0-9_-]{24}", token):
-            await state.update_data(invite_payload=payload)
+            await state.update_data(friend_token=token)
             await message.answer(
                 screen("👥 Приглашение в друзья", "Заполни анкету. После неё сможешь принять приглашение.")
             )
@@ -51,19 +45,8 @@ async def start(message: Message, state: FSMContext, command: CommandObject, sto
     if store.user(uid):
         await menu(store, content, message, uid, state)
     else:
-        await message.answer_photo(
-            BufferedInputFile(
-                (BRAND_DIR / "gymbro-bot-welcome.jpg").read_bytes(),
-                filename="gymbro-bot-welcome.jpg",
-            ),
-            caption=screen(
-                "👋 GymBro Bot",
-                "Твой напарник в зале: подскажет тренировку, запишет подходы и покажет прогресс.",
-                "Для начала расскажи о своём опыте и цели — это займёт пару минут.",
-                "<i>Анкета и тренировки сохраняются в базе бота. /privacy — о данных.</i>",
-            ),
-        )
-        await quiz_question(content, message, state, "coach")
+        await message.answer("👋 GymBro Bot. Заполни анкету, чтобы получить тренировку.")
+        await onboarding_question(content, message, state, "sex")
 
 
 async def commands(message: Message, state: FSMContext, command: CommandObject, store, content):
@@ -72,12 +55,11 @@ async def commands(message: Message, state: FSMContext, command: CommandObject, 
         await message.answer(
             "<b>🔐 Твои данные</b>\n\n<b>Что хранится</b>\nTelegram ID, имя, анкета, ограничения, подходы, самочувствие и заметки. "
             "Данные находятся у владельца сервера бота в SQLite. Не пиши диагнозы и лишние личные сведения. "
-            "/export — твой рост, вес и силовые показатели, /delete — удаление профиля и связанных записей после подтверждения. "
+            "/delete — удаление профиля и связанных записей после подтверждения. "
             "\n\n<b>Что видят другие</b>\nПодтверждённым друзьям видны дни в зале за неделю и пять последних тренировок с упражнениями. "
-            "По ссылке компании до вступления видны имена участников. После вступления участники видят общий топ и видео, которыми поделились в этой компании. "
             "Если вступить в лидерборд, его участникам и зрителям будут видны ник и лучшие результаты. "
-            "\n\n<b>Удаление</b>\nУдаление из друзей закрывает доступ к дневникам. При выходе участника из компании бот убирает его результаты и видео из этой компании. Копии сообщений в Telegram и резервные копии сервера удаляются отдельно владельцем. "
-            "Бот не заменяет тренера или врача."
+            "\n\n<b>Удаление</b>\nУдаление друга закрывает дальнейший просмотр для обоих. Копии сообщений в Telegram и резервные копии сервера удаляются отдельно владельцем. "
+            "Ранги — игровые оценки, бот не заменяет тренера или врача."
         )
         return
     if not store.user(uid):
@@ -87,8 +69,6 @@ async def commands(message: Message, state: FSMContext, command: CommandObject, 
         await menu(store, content, message, uid, state)
     elif command.command == "help":
         await help_screen(store, content, message, uid)
-    elif command.command == "export":
-        await my_data(store, content, message, uid)
     else:
         await delete_screen(message, state)
 
@@ -98,37 +78,32 @@ async def text_input(message: Message, state: FSMContext, store, content):
     text = message.text or ""
     current, data = await state.get_state(), await state.get_data()
     try:
-        if current == Flow.quiz.state:
+        if current == Flow.onboarding.state:
             step = data["step"]
             if step == "weight":
                 await state.update_data(weight=numeric(text, 25, 350))
-                await quiz_question(content, message, state, "height")
+                await onboarding_question(content, message, state, "height")
             elif step == "height":
                 await state.update_data(height=numeric(text, 100, 250))
                 profile = await state.get_data()
                 store.register(uid, message.from_user.first_name, profile)
                 await state.clear()
-                await message.answer(screen("✅ Всё готово", say(store, content, uid, "ready")))
+                await message.answer(screen("✅ Всё готово", content.say("ready")))
                 await menu(store, content, message, uid, state)
-                invitation = profile.get("invite_payload", "")
-                if invitation.startswith("c_"):
-                    await preview(store, message, uid, invitation[2:])
-                elif invitation.startswith("f_"):
-                    await show_invite(store, message, uid, invitation[2:])
+                if profile.get("friend_token"):
+                    await show_invite(store, message, uid, profile["friend_token"])
             else:
                 await message.answer(
                     "Выбери ответ кнопкой под последним вопросом. /start — начать анкету заново."
                 )
         elif not store.user(uid):
             await message.answer("Начни с анкеты: /start")
-        elif current == Flow.company_video.state:
-            await receive_video(store, message, uid, state, data)
+        elif current == Flow.quick_set.state:
+            await fast_input(store, content, message, uid, state, text)
         elif current == Flow.exercise_goal.state:
             await save_target(store, content, message, uid, state, data)
         elif current in {Flow.leaderboard_nick.state, Flow.leaderboard_weight.state}:
             await board_input(store, content, message, uid, state, current, data)
-        elif current in {Flow.edit_plan.state, Flow.meal_time.state}:
-            await save_input(store, content, message, uid, state, current, data)
         elif current == Flow.weight.state:
             ex = content.exercises[data["exercise"]]
             if not ex["uses_weight"]:
