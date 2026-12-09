@@ -7,7 +7,6 @@ from aiogram.exceptions import TelegramAPIError
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery
 
-from gymbot.gleb.core import utcnow
 from gymbot.gleb.core.restrictions import INDIVIDUAL_PLAN_NOTICE, requires_individual_plan
 from gymbot.gleb.ui.friends import friends_action
 from gymbot.gleb.ui.goals import goal_action
@@ -61,11 +60,7 @@ async def callback(query: CallbackQuery, state: FSMContext, store, content):
             if data["pain_context"] == "onboarding":
                 await onboarding_question(content, message, state, "goal")
             else:
-                selected = data["pain"]
-                pain_since = user["pain_since"]
-                if set(selected) != set(user["pain"]):
-                    pain_since = utcnow() if selected else None
-                store.update_user(uid, pain=selected, pain_since=pain_since)
+                store.update_user(uid, pain=data["pain"])
                 await message.answer(content.say("pain_saved"))
                 await training(store, content, message, uid, state)
         elif action == "pain:none":
