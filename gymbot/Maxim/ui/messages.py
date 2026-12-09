@@ -13,12 +13,12 @@ from aiogram.types import (
 from gymbot.gleb.ui.friends import show_invite
 from gymbot.gleb.ui.leaderboard import board_input
 from gymbot.robert.ui.library import exercise_screen
-from gymbot.robert.ui.onboarding import onboarding_question
 from gymbot.robert.ui.targets import save_target
 
 from .common import Flow, numeric, screen
 from .fast_log import fast_input
 from .navigation import delete_screen, help_screen, menu, settings
+from .onboarding import onboarding_question
 from .workout import finish
 
 

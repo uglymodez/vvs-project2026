@@ -21,7 +21,6 @@ from gymbot.robert.ui.history import history_action
 from gymbot.robert.ui.levels import level_action
 from gymbot.robert.ui.library import exercise_action
 from gymbot.robert.ui.nutrition import nutrition_action
-from gymbot.robert.ui.onboarding import onboarding_order, onboarding_question, pain_screen
 from gymbot.robert.ui.supplements import supplement_action
 from gymbot.robert.ui.targets import target_action
 from gymbot.robert.ui.today import today_action
@@ -39,6 +38,7 @@ from .navigation import (
     settings,
     weekday_screen,
 )
+from .onboarding import onboarding_order, onboarding_question, pain_screen
 from .workout import finish, summary_screen, training
 
 
