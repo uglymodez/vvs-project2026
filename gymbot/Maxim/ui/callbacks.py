@@ -70,102 +70,122 @@ async def callback(query, state, store, content): # обработчик наж�
             if data["pain_context"] == "onboarding": # условие заполнения анкеты
                 await onboarding_question(content, message, state, "goal") # если вс чилл переходим к нест щагу
             else:
-                pick = data["pain"]
-                pain_since = user["pain_since"]
-                if set(pick) != set(user["pain"]): #превращаем список во множество для сравнения
-                    if pick:
-                        pain_since = utcnow()
-                    else:
-                        pain_since = None
-                store.update_user(uid, pain=pick, pain_since=pain_since)
-                await message.answer(content.say("pain_saved"))
-                await training(store, content, message, uid, state)
-        elif action == "pain:none":
-            await state.update_data(pain=[])
-            await pain_screen(content, message, state)
+                store.update_user(uid, pain=data["pain"]) #отправили в БД
+                await message.answer(content.say("pain_saved")) #сообщение по базе
+                await training(store, content, message, uid, state) #учли при выборе тренировок
+
+        elif action == "pain:none": #ничего не болит
+            await state.update_data(pain=[]) #обновляем БД
+            await pain_screen(content, message, state) #обновили меню
+
         elif action.startswith("pain:toggle:"):
-            zone = action.removeprefix("pain:toggle:")
-            await state.update_data(pain=toggle_choice(data["pain"], zone))
+            zone = action.removeprefix("pain:toggle:") #понимаем что болит ч/з кнопку, которую нажали ( pain:toggle:knee - возьмем колено)
+            selected = toggle_choice(data["pain"], zone) # добавляем то, что выбрали
+            await state.update_data(pain=selected) # обновляем
             await pain_screen(content, message, state)
-        elif action.startswith(("exercise:", "video:")):
+
+        #обработка всех нажатий кнопок
+
+        elif action.startswith(("exercise:", "video:")): #для видосов
             await exercise_action(store, content, message, uid, action)
-        elif not user:
-            await message.answer("Сначала заполни анкету: /start")
-        elif action.startswith("about:"):
-            await state.clear()
+
+        elif action.startswith("about:"):#для кнопки об авторах
+            await state.clear() #сбросили текущий диалог
             await authors_action(content, message, action)
-        elif action.startswith("guide:"):
+
+
+        elif action.startswith("guide:"):#для гайдов
             await state.clear()
             await guide_action(content, message, action)
-        elif action.startswith("channels:"):
+
+        elif action.startswith("channels:"):#для каналов изв людей
             await state.clear()
             await channels_action(content, message, action)
-        elif action.startswith("level:"):
+
+        elif action.startswith("level:"):# для тек уровня
             await level_action(store, content, message, uid, state, action)
-        elif action.startswith("friend:"):
+
+        elif action.startswith("friend:"): #для списка друзей
             await state.clear()
             await friends_action(store, content, message, uid, action)
-        elif action.startswith("goal:"):
+
+        elif action.startswith("goal:"): # для установки целей
             await goal_action(store, message, uid, action)
-        elif action.startswith("board:"):
+
+        elif action.startswith("board:"): # лидерборд
             await board_action(store, content, message, uid, state, action)
-        elif action.startswith("food:"):
+
+        elif action.startswith("food:"): #питание
             await state.clear()
             await nutrition_action(store, content, message, uid, action)
-        elif action.startswith("supp:"):
+
+        elif action.startswith("supp:"): #спортпит
             await state.clear()
             await supplement_action(store, message, uid, action)
-        elif action.startswith("star:"):
+
+        elif action.startswith("star:"): #тренировки звезд
             await celebrity_action(store, content, message, uid, state, action)
-        elif action.startswith("warm:"):
+
+        elif action.startswith("warm:"): #для разминки
             if requires_individual_plan(user["pain"]):
-                raise ValueError(INDIVIDUAL_PLAN_NOTICE)
+                raise ValueError(INDIVIDUAL_PLAN_NOTICE) #ошибка, т.к. есть ограничения
             await warmup_action(message, state, action)
-        elif action.startswith("today:"):
+
+        elif action.startswith("today:"): #рандомная тренировка
             await today_action(store, content, message, uid, state, action)
-        elif action.startswith("history:"):
+
+        elif action.startswith("history:"):#история упражнений
             await state.clear()
             await history_action(store, content, message, uid, action)
-        elif action.startswith("target:"):
+
+        elif action.startswith("target:"): #цель
             await target_action(store, content, message, uid, state, action)
-        elif action.startswith("nav:"):
+
+        elif action.startswith("nav:"): #переход между разделами
             await open_menu_page(store, content, message, uid, state, action)
+
         elif action.startswith("group:"):
-            group = action.removeprefix("group:")
-            rows = []
-            for key, exercise in content.exercises.items():
-                if exercise["group"] == group:
-                    rows.append([(exercise["name"], "exercise:" + key)])
-            rows.append([("← Группы", "nav:library")])
-            await message.answer(GROUP_NAMES[group], reply_markup=keyboard(rows))
-        elif action == "begin":
-            workout_plan = plan(store, content, uid)
-            key = workout_plan[0]
-            exercises = workout_plan[2]
+            upr = action.removeprefix("group:")
+            rows = [] # для добавления кнопок
+
+            for key, exercise in content.exercises.items(): #перебираем все упражнения key - код упражнения, exercise - словарь с его данными
+                if exercise["group"] != upr:
+                    continue
+
+                name = exercise["name"]
+                delaem = "exercise:" + key
+                button = (name, delaem) # что будет делать кнопка
+                row = [button]
+                rows.append(row)
+
+            back = ("← Группы", "nav:library") # создаем текст для секции кнопки, чтобы вернуться
+            row2 = [back]
+            rows.append(row2)
+
+            title = GROUP_NAMES[group] # берем название словаря
+            markup = keyboard(rows) #добавялем кнопку
+            await message.answer(title, reply_markup=markup)
+
+
+        elif action == "begin": # начало тренировки
+            trenya = plan(store, content, uid) # подбираем тренировку из базы
+            key = trenya[0]
+            exercises = trenya[2]
             if not exercises:
-                raise ValueError("С учётом ограничений нет доступных упражнений.")
-            store.start_workout(uid, key)
+                raise ValueError("С учётом ограничений нет доступных упражнений.") # выбрасываем исключение
+            store.start_workout(uid, key) # отправляем тренировку из sql
             await training(store, content, message, uid, state)
-        elif action.startswith(("fast:", "log:", "repeat:")):
+
+        elif action.startswith(("fast:", "log:", "repeat:")): # записать подход, повторить
             await fast_action(store, content, message, uid, state, action)
-        elif action == "cancel_empty":
+
+        elif action == "cancel_empty": # для отмены тренировки, в которой не было упражнений
             store.cancel_empty(uid)
-            await menu(store, content, message, uid, state)
+            await menu(store, content, message, uid, state) #показываем главное меню
+
         elif action == "finish":
-            active = store.active(uid)
-            if not active or not store.one("SELECT id FROM sets WHERE workout_id=?", (active["id"],)):
-                raise ValueError("Сначала запиши хотя бы один подход.")
-            await state.set_state(Flow.wellbeing)
-            await state.set_data({"workout_id": active["id"]})
-            await message.answer(
-                screen("🌿 Как ты после тренировки?", content.say("finish")),
-                reply_markup=keyboard(
-                    [
-                        [(str(i), str(i)) for i in range(1, 6)],
-                        [("← Тренировка", "nav:train")],
-                    ]
-                ),
-            )
+            await finish(store, content, message, uid, state)
+
         elif current == Flow.wellbeing.state and action.isdigit():
             await state.update_data(wellbeing=int(action))
             await state.set_state(Flow.note)

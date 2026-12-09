@@ -53,25 +53,34 @@ async def training(store, content, message, uid, state):
     await message.answer(text, reply_markup=keyboard(rows))
 
 
-async def finish(store, content, message, uid, state, note):
-    data = await state.get_data()
+async def finish(store, content, message, uid, state):
     active = store.active(uid)
-    if not active or active["id"] != data.get("workout_id"):
-        raise ValueError("Тренировка уже закрыта. Открой /menu.")
-    completed = store.finish_workout(uid, data["wellbeing"], note)
+    if not active:
+        raise ValueError("Нет активной тренировки.")
+
+    workout_id = active["id"]
+    completed = store.finish_workout(uid)
     await state.clear()
-    text = (
-        content.say("finished")
-        + f"\n+{POINTS_PER_WORKOUT} очков\n"
-        + rank_text(completed)
-    )
+
+    text = content.say("finished")
+    text += f"\n+{POINTS_PER_WORKOUT} очков\n"
+    text += rank_text(completed)
+
     shared = goals.active_for(store, uid)
     if shared:
-        text += "\n\n<b>Совместные цели</b>\n" + "\n".join(score(store, goal) for goal in shared[:3])
+        scores = []
+        for goal in shared[:3]:
+            scores.append(score(store, goal))
+
+        text += "\n\n<b>Совместные цели</b>\n"
+        text += "\n".join(scores)
+
         if len(shared) > 3:
             text += "\nОстальные цели — в дневниках друзей."
-    summary = store.workout_summary(uid, active["id"])
-    await summary_screen(store, content, message, uid, summary, intro=(text,))
+
+    summary = store.workout_summary(uid, workout_id)
+    intro = (text,)
+    await summary_screen(store, content, message, uid, summary, intro=intro)
 
 
 async def summary_screen(store, content, message, uid, summary, intro=()):
@@ -85,7 +94,7 @@ async def summary_screen(store, content, message, uid, summary, intro=()):
     sets = sum(exercise["sets"] for exercise in summary["exercises"])
     lines = [
         f"<b>📋 Итог тренировки · {day}</b>\n",
-        f"Подходов: <b>{sets}</b> · Самочувствие: <b>{summary['wellbeing']}/5</b>\n",
+        f"Подходов: <b>{sets}</b>\n",
         *intro,
         "",
     ]

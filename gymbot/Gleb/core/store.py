@@ -224,29 +224,43 @@ class Store:
             "reached_goal": reached_goal,
         }
 
-    def finish_workout(self, uid, wellbeing: int, note: str = "", now: datetime | None = None):
-        if type(wellbeing) is not int or not 1 <= wellbeing <= 5:
-            raise ValueError("Самочувствие: от 1 до 5")
+    def finish_workout(
+        self,
+        uid,
+        wellbeing: int | None = None,
+        note: str = "",
+        now: datetime | None = None,
+    ):
+        if wellbeing is not None:
+            if type(wellbeing) is not int or not 1 <= wellbeing <= 5:
+                raise ValueError("Самочувствие: от 1 до 5")
+
         workout = self.active(uid)
         if not workout:
             raise ValueError("Нет активной тренировки")
-        if not self.one("SELECT id FROM sets WHERE workout_id=?", (workout["id"],)):
-            raise ValueError("В тренировке нет подходов")
-        # Attribute sessions crossing midnight to completion day.
+
         local = self.local_now(uid, now)
-        day, week = local.date().isoformat(), monday(local.date()).isoformat()
+        day = local.date().isoformat()
+        week = monday(local.date()).isoformat()
+
+        finished_at = now or datetime.now(timezone.utc)
+        workout_id = workout["id"]
+        sql = """
+            UPDATE workouts
+            SET finished_at=?, wellbeing=?, note=?, local_day=?, week_start=?
+            WHERE id=? AND finished_at IS NULL
+        """
+        params = (
+            finished_at.isoformat(),
+            wellbeing,
+            note[:500],
+            day,
+            week,
+            workout_id,
+        )
+
         with self.transaction():
-            closed = self.db.execute(
-                "UPDATE workouts SET finished_at=?,wellbeing=?,note=?,local_day=?,week_start=? WHERE id=? AND finished_at IS NULL",
-                (
-                    (now or datetime.now(timezone.utc)).isoformat(),
-                    wellbeing,
-                    note[:500],
-                    day,
-                    week,
-                    workout["id"],
-                ),
-            )
+            closed = self.db.execute(sql, params)
             if not closed.rowcount:
                 raise ValueError("Тренировка уже завершена")
             return self.completed_count(uid)
