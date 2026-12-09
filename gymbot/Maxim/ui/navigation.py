@@ -82,7 +82,9 @@ async def menu_section(store, message, uid, page):
             ],
         ),
     }
-    title, description, rows = sections[page]
+    title = sections[page][0]
+    description = sections[page][1]
+    rows = sections[page][2]
     await message.answer(screen(title, description), reply_markup=keyboard(rows + [home_button()]))
 
 
@@ -168,7 +170,7 @@ async def delete_screen(message, state):
 async def help_screen(store, content, message, uid):
     await message.answer(
         "<b>❓ Как пользоваться ботом</b>\n\n" + content.say("help") + "\n\n"
-        "<b>Три шага</b>\n1. Открой тренировку и упражнение.\n2. Укажи вес и повторы, сохрани подход.\n"
+        "<b>Три шага</b>\n1. Открой тренировку и упражнение.\n2. Отправь вес и повторы одним сообщением, например 60 10. Для упражнения без веса пришли только повторы.\n"
         "3. Заверши тренировку и отметь самочувствие.\n\n"
         "<b>💪 Расчёт силы</b>\n1RM — расчётная оценка, не задание поднять максимум. "
         "Эпли: вес × (1 + повторы/30). Бржицки: вес × 36/(37 − повторы). "

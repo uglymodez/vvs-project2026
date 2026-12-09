@@ -22,10 +22,6 @@ def screen(title, *blocks):
 class Flow(StatesGroup):
     onboarding = State()
     pain = State()
-    weight = State()
-    reps = State()
-    confirm = State()
-    after_set = State()
     quick_set = State()
     wellbeing = State()
     note = State()
@@ -77,5 +73,7 @@ def plan(store, content, uid, program_key=None):
     if key not in content.programs:
         key = "A" if store.completed_count(uid) % 2 == 0 else "B"
     program = content.adapt(content.programs[key], user)
-    exercises, skipped = select_program(program, content.exercises, user["location"], set(user["pain"]))
+    selection = select_program(program, content.exercises, user["location"], set(user["pain"]))
+    exercises = selection[0]
+    skipped = selection[1]
     return key, program, exercises, skipped

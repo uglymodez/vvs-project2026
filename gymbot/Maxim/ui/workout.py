@@ -8,7 +8,7 @@ from gymbot.gleb.core.restrictions import INDIVIDUAL_PLAN_NOTICE, requires_indiv
 from gymbot.gleb.ui.goals import score
 from gymbot.robert.content import EXPERIENCE_NAMES, GROUP_NAMES, WORKOUT_UNITS, format_workout_number
 
-from .common import POINTS_PER_WORKOUT, Flow, home_button, keyboard, plan, rank_text, screen
+from .common import POINTS_PER_WORKOUT, home_button, keyboard, plan, rank_text, screen
 
 
 async def training(store, content, message, uid, state):
@@ -23,7 +23,10 @@ async def training(store, content, message, uid, state):
             screen("🩹 Нужен индивидуальный подбор", INDIVIDUAL_PLAN_NOTICE), reply_markup=keyboard(rows)
         )
         return
-    _key, program, exercises, skipped = plan(store, content, uid)
+    workout_plan = plan(store, content, uid)
+    program = workout_plan[1]
+    exercises = workout_plan[2]
+    skipped = workout_plan[3]
     text = screen(
         "🏋️ " + program["name"],
         content.say("start"),
@@ -48,78 +51,6 @@ async def training(store, content, message, uid, state):
         rows += [[("▶ Начать тренировку", "begin")]]
     rows += [home_button()]
     await message.answer(text, reply_markup=keyboard(rows))
-
-
-async def weight_screen(store, content, message, state, uid):
-    data = await state.get_data()
-    ex = content.exercises[data["exercise"]]
-    token = data["token"]
-    weight = data["weight"]
-    await state.set_state(Flow.weight)
-    rows = []
-    if ex["uses_weight"]:
-        rows += [
-            [
-                ("-2,5 кг", f"w:{token}:-"),
-                (f"{weight:g} кг", f"w:{token}:ok"),
-                ("+2,5 кг", f"w:{token}:+"),
-            ],
-            [("5 кг", f"w:{token}:5"), ("10 кг", f"w:{token}:10"), ("20 кг", f"w:{token}:20")],
-            [("30 кг", f"w:{token}:30"), ("40 кг", f"w:{token}:40"), ("60 кг", f"w:{token}:60")],
-        ]
-    rows += [[("Далее → повторы", f"w:{token}:ok")], [("← Тренировка", "nav:train")]]
-    await message.answer(
-        screen(
-            "⚖️ Рабочий вес",
-            f"<b>{escape(ex['name'])}</b>\n{content.say('weight_prompt')}",
-            f"{escape(ex['weight_hint'])}\nВыбрано: <b>{weight:g} кг</b>",
-            "Можно ввести свой вес сообщением, например 12,5."
-            if ex["uses_weight"]
-            else "Для этого упражнения учитываем повторы, без 1RM.",
-        ),
-        reply_markup=keyboard(rows),
-    )
-
-
-async def reps_screen(store, content, message, state, uid):
-    data = await state.get_data()
-    await state.set_state(Flow.reps)
-    token = data["token"]
-    rows = [
-        [(str(n), f"r:{token}:{n}") for n in [6, 8, 10]],
-        [(str(n), f"r:{token}:{n}") for n in [12, 15, 20]],
-        [("← Вес", f"backweight:{token}")],
-    ]
-    await message.answer(
-        screen(
-            "🔢 Сколько повторений?",
-            content.say("reps_prompt"),
-            "Выбери кнопку или пришли число от <b>1 до 50</b>.",
-            "<i>Оценка 1RM считается только для 1–12 повторов.</i>",
-        ),
-        reply_markup=keyboard(rows),
-    )
-
-
-async def confirm_set(content, message, state, uid, reps):
-    await state.update_data(reps=reps)
-    await state.set_state(Flow.confirm)
-    data = await state.get_data()
-    ex = content.exercises[data["exercise"]]
-    await message.answer(
-        screen(
-            "📝 Проверь подход",
-            escape(ex["name"]),
-            f"<b>{data['weight']:g} кг × {reps}</b>",
-            "Всё верно? Сохрани результат кнопкой ниже.",
-        ),
-        reply_markup=keyboard(
-            [
-                [("✅ Сохранить", "save:" + data["token"])],
-                [("← Изменить вес", "backweight:" + data["token"])],
-            ]
-        ),
-    )
 
 
 async def finish(store, content, message, uid, state, note):
