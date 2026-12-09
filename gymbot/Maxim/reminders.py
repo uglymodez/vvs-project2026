@@ -17,10 +17,7 @@ async def send_due(bot, store, content, now=None):
         user = store.user(uid)
         if not user:
             continue
-        if kind == "pain_review":
-            text = screen("🩹 Проверим ограничения?", content.say(kind))
-            label, action = "Проверить ограничения", "nav:pain"
-        elif requires_individual_plan(user["pain"]):
+        if requires_individual_plan(user["pain"]):
             text = screen("🩹 Ограничения нагрузки", INDIVIDUAL_PLAN_NOTICE)
             label, action = "Проверить ограничения", "nav:pain"
         else:
