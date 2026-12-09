@@ -42,30 +42,42 @@ from .onboarding import onboarding_order, onboarding_question, pain_screen
 from .workout import finish, summary_screen, training
 
 
-async def callback(query: CallbackQuery, state: FSMContext, store, content):
+async def callback(query, state, store, content): # обработчик нажатия
     await query.answer()
-    message = query.message
-    uid = query.from_user.id
-    action = query.data or ""
-    current = await state.get_state()
-    data = await state.get_data()
-    user = store.user(uid)
+    message = query.message # кнопка у сообщения
+    uid = query.from_user.id # tg id
+    action = query.data # действие, нажатй  кнопки
+    current = await state.get_state() # состояние диалога
+    data = await state.get_data() #словарь диалога
+    user = store.user(uid) # работа с sql, ищем там чела с таким айди
     try:
-        if current == Flow.onboarding.state:
-            step = data["step"]
-            value = int(action) if step == "days" else action
-            await state.update_data(**{step: value})
-            next_step = onboarding_order[onboarding_order.index(step) + 1]
-            await onboarding_question(content, message, state, next_step)
-        elif action == "pain:done":
-            if data["pain_context"] == "onboarding":
-                await onboarding_question(content, message, state, "goal")
+        if current == Flow.onboarding.state: # случай заполнения анкеты
+            step = data["step"] # смотрим на номер вопроса
+
+            if step == "days":
+                value = int(action)
             else:
-                selected = data["pain"]
+                value = action
+
+            data[step] = value  # добавляем ответ в словарь
+            await state.set_data(data)  # сохраняем обновлённый словарь
+
+            position = onboarding_order.index(step)
+            next_step = onboarding_order[position + 1] # переход к некст вопросу в анкете
+
+            await onboarding_question(content, message, state, next_step) # некст вопрос
+        elif action == "pain:done":
+            if data["pain_context"] == "onboarding": # условие заполнения анкеты
+                await onboarding_question(content, message, state, "goal") # если вс чилл переходим к нест щагу
+            else:
+                pick = data["pain"]
                 pain_since = user["pain_since"]
-                if set(selected) != set(user["pain"]):
-                    pain_since = utcnow() if selected else None
-                store.update_user(uid, pain=selected, pain_since=pain_since)
+                if set(pick) != set(user["pain"]): #превращаем список во множество для сравнения
+                    if pick:
+                        pain_since = utcnow()
+                    else:
+                        pain_since = None
+                store.update_user(uid, pain=pick, pain_since=pain_since)
                 await message.answer(content.say("pain_saved"))
                 await training(store, content, message, uid, state)
         elif action == "pain:none":
