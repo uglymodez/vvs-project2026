@@ -19,7 +19,6 @@ from .common import Flow, numeric, screen
 from .fast_log import fast_input
 from .navigation import delete_screen, help_screen, menu, settings
 from .onboarding import onboarding_question
-from .workout import finish
 
 
 async def start(message: Message, state: FSMContext, command: CommandObject, store, content):
@@ -28,10 +27,10 @@ async def start(message: Message, state: FSMContext, command: CommandObject, sto
     payload = command.args or ""
     # если запускать бота самому, то строка пустая6 если по ссылке, то будет текст
     if payload.startswith("f_"): # "f_" - метка сслыки-приглашения
-        payload = payload[2:]
+        token = payload[2:]
 
         if store.user(uid): # если у человека есть аккаунт в боте
-            await show_invite(store, message, uid, payload) #show_invite у глебаса
+            await show_invite(store, message, uid, token) #show_invite у глебаса
             return
 
         if token:
@@ -117,6 +116,12 @@ async def text_input(message: Message, state: FSMContext, store, content):
                 )
         elif not store.user(uid):
             await message.answer("Начни с анкеты: /start")
+
+        elif current == Flow.quick_set.state:
+            await fast_input(store, content, message, uid, state, text)
+
+        elif current == Flow.exercise_goal.state:
+            await save_target(store, content, message, uid, state, data)
 
         elif current in {Flow.leaderboard_nick.state, Flow.leaderboard_weight.state}:
             await board_input(store, content, message, uid, state, current, data)

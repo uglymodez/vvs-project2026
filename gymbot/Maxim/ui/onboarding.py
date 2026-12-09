@@ -16,7 +16,7 @@ onboarding_options = {
         ("health", "🌿 Поддерживать форму"),
     ],
 }
-onboarding_order = ["пол", "exp", "where", "days", "pain", "goal", "weight", "height"]
+onboarding_order = ["sex", "experience", "location", "days", "pain", "goal", "weight", "height"]
 onboarding_titles = {
     "sex": "👤 Твоя анкета",
     "experience": "💪 Уровень нагрузки",

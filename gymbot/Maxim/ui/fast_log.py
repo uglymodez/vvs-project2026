@@ -37,6 +37,11 @@ def parse_set(text, uses_weight):
 async def fast_action(store, content, message, uid, state, action):
     if action.startswith("repeat:"):
         data = await state.get_data() # получаем последние данные из диалога
+        current = await state.get_state()
+        expected_action = "repeat:" + data.get("token", "")
+        if current != Flow.quick_set.state or action != expected_action:
+            raise ValueError("Используй последнюю кнопку «Повторить».")
+
         if data.get("last_reps") is None:
             raise ValueError("Сначала введи первый подход.")
         await save_fast(store, content, message, uid, state, data["last_weight"], data["last_reps"])
@@ -117,6 +122,8 @@ async def fast_input(store, content, message, uid, state, text):
 async def save_fast(store, content, message, uid, state, weight, reps, submission_key=None):
     data = await state.get_data()
     workout = store.active(uid) # ищем открытую тренировку
+    if not workout or workout["id"] != data["workout_id"]:
+        raise ValueError("Тренировка уже завершена. Открой новую через /menu.")
     ex = content.exercises[data["exercise"]]# из словаря всех упражнений бота достаем код нужного
     result = store.add_set(uid, ex, weight, reps, submission_key or data["token"]) # записываем подход в БД
 
@@ -143,8 +150,8 @@ async def save_fast(store, content, message, uid, state, weight, reps, submissio
         brzycki = result["brzycki"]
 
         user = store.user(uid)
-        weight = user["weight"]
-        relative_strength = epley / weight
+        body_weight = user["weight"]
+        relative_strength = epley / body_weight
 
         details += f"\nРасчётный 1RM: {epley:.1f} кг"
         details += f" · Бржицки: {brzycki:.1f} кг"
