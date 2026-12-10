@@ -1,247 +1,380 @@
-import secrets  #генерим случайные коды приглашений
+from datetime import date  #для работы с датами
+from html import escape  #чтобы текст не ломал разметку сообщения
+from urllib.parse import quote, urlencode  #для создания ссылок
 
-#берем функцию которая находит начало недели
-from .store import monday
+#берем кнопки и клавиатуру из библиотеки телеграм бота
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+
+#берем внутреннюю логику друзей которую уже разобрали
+from gymbot.gleb.core import friends
+
+#берем готовые функции для создания интерфейса
+from gymbot.maxim.ui.common import home_button, keyboard, screen
 
 
-#создаем приглашение для друга
-#owner это айди чела который создает приглашение
-def new_invite(store, owner):
-    #генерим случайный код из 18 байтов
-    token = secrets.token_urlsafe(18)
+#показываем список друзей
+#page это номер страницы, начинаем с нулевой
+async def show_friends(store, message, uid, page=0):
 
-    #with сохраняет изменения в бд если все гуд
-    with store.db:
-        #INSERT OR REPLACE добавляет запись или заменяет старую
-        #owner это владелец приглашения, token это сам код
-        #вместо вопросиков подставляются значения из кортежа
-        store.db.execute(
-            "INSERT OR REPLACE INTO friend_invites(owner, token) VALUES(?, ?)",
-            (owner, token)
+    #достаем список друзей из бд
+    people = friends.friend_list(store, uid)
+
+    #считаем колво друзей
+    count = len(people)
+
+    #на одной странице максимум 10 друзей
+    #// это деление без остатка
+    last = max(0, (count - 1) // 10)
+
+    #не даем выйти за последнюю страницу
+    page = min(page, last)
+
+    #определяем каких друзей показываем на странице
+    start = page * 10
+    end = start + 10
+
+    #список рядов кнопок
+    rows = []
+
+    #берем нужные 10 челов из списка
+    for person in people[start:end]:
+
+        name = person["name"]
+        person_id = person["id"]
+
+        #создаем команду которая сработает при нажатии
+        action = f"friend:view:{person_id}"
+
+        #добавляем отдельную кнопку для каждого друга
+        rows.append([(name, action)])
+
+    #кнопки переключения страниц
+    pages = []
+
+    #если мы не на первой странице добавляем назад
+    if page > 0:
+        pages.append(("← Назад", f"friend:list:{page - 1}"))
+
+    #если есть следующая страница добавляем дальше
+    if page < last:
+        pages.append(("Дальше →", f"friend:list:{page + 1}"))
+
+    #если кнопки переключения есть добавляем их
+    if pages:
+        rows.append(pages)
+
+    #добавляем кнопку приглашения друга
+    rows.append([("Пригласить друга", "friend:new")])
+
+    #добавляем кнопку возврата в главное меню
+    rows.append(home_button())
+
+    #текст зависит от наличия друзей
+    if people:
+        hint = "Выбери имя, чтобы открыть дневник."
+    else:
+        hint = "Пока друзей нет. Отправь первое приглашение."
+
+    #создаем заголовок сообщения
+    title = f"👥 Друзья · {count}"
+
+    #отправляем сообщение вместе с кнопками
+    #await ждет завершения отправки
+    await message.answer(
+        screen(title, hint),
+        reply_markup=keyboard(rows)
+    )
+
+
+#показываем полученное приглашение в друзья
+async def show_invite(store, message, uid, token):
+
+    #пытаемся найти владельца приглашения
+    try:
+        owner = friends.inviter(store, uid, token)
+
+    #если приглашение неправильное ловим ошибку
+    except ValueError as exc:
+
+        #переводим ошибку в текст
+        error = escape(str(exc))
+
+        #показываем сообщение об ошибке
+        await message.answer(
+            screen("💬 Приглашение", error)
         )
 
-    #возвращаем код для создания ссылки
-    return token
+        #останавливаем выполнение функции
+        return
 
+    #достаем имя чела который пригласил
+    name = escape(owner["name"])
 
-#чекаем приглашение и находим кто его создал
-#uid это айди чела который хочет принять приглашение
-def inviter(store, uid, token):
-    #store.one достает одну запись из бд
-    #i это сокращенное название таблицы friend_invites
-    #u это сокращенное название таблицы users
-    #JOIN соединяет две таблицы по айди владельца
-    #достаем айди и имя того кто создал приглашение
-    owner = store.one(
-        """SELECT u.id, u.name FROM friend_invites i
-           JOIN users u ON u.id=i.owner WHERE i.token=?""",
-        (token,)
+    #<b> делает текст жирным в сообщении
+    #\n переносит текст на новую строку
+    text = (
+        "<b>🤝 Приглашение в друзья</b>\n\n"
+        f"<b>{name}</b> предлагает добавить друг друга в друзья.\n\n"
+        "После принятия вы оба увидите число дней в зале за неделю, даты и упражнения пяти последних "
+        "завершённых тренировок. Вес, заметки и самочувствие остаются личными."
     )
 
-    #если такого приглашения нет store.one вернет None
-    if owner is None:
-        #передаем ошибку дальше
-        raise ValueError("Ссылка уже использована или заменена. Попроси новое приглашение.")
+    #создаем две кнопки в одном ряду
+    rows = [
+        [
+            ("Принять", "friend:accept:" + token),
+            ("Пропустить", "friend:list:0")
+        ]
+    ]
 
-    #owner это словарь с данными владельца приглашения
-    #чекаем чтобы чел не добавил сам себя
-    if owner["id"] == uid:
-        raise ValueError("Это твоё приглашение. Отправь ссылку другу.")
-
-    #sorted сортирует айди двух челов по возрастанию
-    #ставим меньший айди первым чтобы не было дублей
-    pair = sorted((uid, owner["id"]))
-
-    #чекаем есть ли такая пара в таблице друзей
-    #SELECT 1 нужен просто чтобы узнать есть запись или нет
-    friend = store.one(
-        "SELECT 1 FROM friends WHERE first_id=? AND second_id=?",
-        pair
+    await message.answer(
+        text,
+        reply_markup=keyboard(rows)
     )
 
-    #если запись есть значит они уже друзья
-    if friend:
-        raise ValueError("Вы уже друзья.")
 
-    #возвращаем данные владельца приглашения
-    return owner
+#обрабатываем нажатия кнопок в разделе друзей
+#action это команда которая пришла от кнопки
+async def friends_action(store, content, message, uid, action):
 
+    #разбиваем команду по двоеточиям
+    #например friend:view:123 станет списком из 3 элементов
+    parts = action.split(":")
 
-#принимаем приглашение
-def accept(store, uid, token):
-    #используем транзакцию чтобы выполнить все действия вместе
-    #если что-то пойдет не так отменяем все изменения
-    with store.transaction():
-        #вызываем функцию выше чтобы проверить приглашение
-        #если все гуд получаем данные владельца
-        owner = inviter(store, uid, token)
+    #достаем тип действия
+    kind = parts[1]
 
-        #сортируем айди двух челов
-        pair = sorted((uid, owner["id"]))
+    #если чел закончил отправлять приглашение
+    if action == "friend:done":
 
-        #INSERT INTO добавляет новую запись в таблицу
-        #записываем два айди в таблицу друзей
-        #одной записи достаточно чтобы дружба была взаимной
-        store.db.execute(
-            "INSERT INTO friends VALUES(?, ?)",
-            pair
+        #возвращаем его к списку друзей
+        await show_friends(store, message, uid)
+        return
+
+    #чекаем правильность полученной команды
+    #у большинства команд должно быть 3 части
+    if kind != "new" and len(parts) != 3:
+        raise ValueError("Кнопка устарела. Вернись в меню.")
+
+    #если чел хочет пригласить друга
+    if kind == "new":
+
+        #получаем информацию о нашем боте
+        me = await message.bot.get_me()
+
+        #генерим код приглашения через core/friends.py
+        token = friends.new_invite(store, uid)
+
+        #создаем ссылку для входа в бота с приглашением
+        link = f"https://t.me/{me.username}?start=f_{token}"
+
+        #достаем имя чела который создает приглашение
+        name = store.user(uid)["name"]
+
+        #текст который получит его друг
+        invitation = (
+            f"{name} приглашает тебя в друзья в GymBro Bot 🏋️\n"
+            "Открой ссылку и прими приглашение, чтобы видеть посещения зала "
+            "и последние тренировки друг друга."
         )
 
-        #DELETE FROM удаляет запись из таблицы
-        #удаляем приглашение по его коду
-        #чтобы одну ссылку нельзя было использовать два раза
-        store.db.execute(
-            "DELETE FROM friend_invites WHERE token=?",
-            (token,)
+        #собираем данные для отправки ссылки
+        data = {
+            "url": link,
+            "text": invitation
+        }
+
+        #urlencode переводит данные в формат ссылки
+        #чтобы пробелы и другие символы не ломали ссылку
+        share_url = "https://t.me/share/url?" + urlencode(
+            data,
+            quote_via=quote
         )
 
-    #возвращаем данные нового друга
-    return owner
+        #создаем кнопку для отправки приглашения
+        #url открывает ссылку при нажатии
+        buttons = [
+            [
+                InlineKeyboardButton(
+                    text="Отправить другу",
+                    url=share_url
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    text="Готово",
+                    callback_data="friend:done"
+                )
+            ]
+        ]
 
-
-#удаляем чела из друзей
-#uid это наш айди, other_id это айди друга
-def remove(store, uid, other_id):
-    #сортируем айди чтобы найти правильную пару в бд
-    pair = sorted((uid, other_id))
-
-    #сохраняем изменения если все прошло нормально
-    with store.db:
-        #удаляем запись где совпадают оба айди
-        #дружба удаляется сразу у обоих челов
-        store.db.execute(
-            "DELETE FROM friends WHERE first_id=? AND second_id=?",
-            pair
+        #callback_data это команда которую получит бот
+        #InlineKeyboardMarkup собирает кнопки в клавиатуру
+        markup = InlineKeyboardMarkup(
+            inline_keyboard=buttons
         )
 
-
-#достаем список друзей чела
-def friend_list(store, uid):
-    #store.all достает все записи которые подходят под запрос
-    #SELECT id, name достает айди и имена друзей
-    #IN проверяет находится ли айди в полученном списке
-    #ищем чела и в первом и во втором столбце таблицы друзей
-    #UNION ALL соединяет результаты двух запросов
-    #ORDER BY сортирует друзей по имени, потом по айди
-    friends = store.all(
-        """SELECT id, name FROM users WHERE id IN (
-            SELECT second_id FROM friends WHERE first_id=?
-            UNION ALL
-            SELECT first_id FROM friends WHERE second_id=?
-        ) ORDER BY name, id""",
-        #два раза передаем айди потому что два вопросика
-        (uid, uid)
-    )
-
-    #возвращаем список словарей с данными друзей
-    return friends
-
-
-#чекаем являются ли челы друзьями
-#viewer это тот кто хочет посмотреть чужую статистику
-#other_id это тот чью статистику хотят посмотреть
-def require_friends(store, viewer, other_id):
-    #ставим меньший айди первым
-    pair = sorted((viewer, other_id))
-
-    #ищем такую пару в таблице друзей
-    friend = store.one(
-        "SELECT 1 FROM friends WHERE first_id=? AND second_id=?",
-        pair
-    )
-
-    #если запись не нашли значит они не друзья
-    #не даем смотреть чужую статистику
-    if not friend:
-        raise ValueError("Доступно только подтверждённым друзьям.")
-
-    #возвращаем отсортированные айди друзей
-    return pair
-
-
-#считаем колво дней когда чел ходил в зал за неделю
-#week это дата начала нужной недели
-def gym_days(store, uid, week):
-    #COUNT считает колво записей
-    #DISTINCT убирает повторяющиеся даты
-    #если чел тренировался два раза за день считаем один день
-    #AS days дает название полученному числу
-    #IS NOT NULL проверяет что время окончания трени записано
-    #week_start проверяет что треня была на нужной неделе
-    #location='gym' учитывает только трени в зале
-    result = store.one(
-        """SELECT COUNT(DISTINCT local_day) AS days FROM workouts
-           WHERE user_id=?
-           AND finished_at IS NOT NULL
-           AND week_start=?
-           AND location='gym'""",
-        (uid, week)
-    )
-
-    #достаем из словаря колво дней
-    return result["days"]
-
-
-#смотрим прогресс друга
-def progress(store, viewer, other_id):
-    #сначала чекаем что они друзья
-    #если нет функция выше выдаст ошибку
-    require_friends(store, viewer, other_id)
-
-    #получаем текущее время по часовому поясу друга
-    local = store.local_now(other_id)
-
-    #date оставляет только дату без времени
-    day = local.date()
-
-    #monday находит дату понедельника этой недели
-    #isoformat переводит дату в строку типа 2026-12-07
-    week = monday(day).isoformat()
-
-    #достаем айди трени, дату и место проведения
-    #берем только законченные трени
-    #DESC сортирует от новых к старым
-    #LIMIT 5 ограничивает колво записей до пяти
-    recent = store.all(
-        """SELECT id, local_day, location FROM workouts
-           WHERE user_id=? AND finished_at IS NOT NULL
-           ORDER BY finished_at DESC, id DESC LIMIT 5""",
-        (other_id,)
-    )
-
-    #recent это список словарей с тренями друга
-    #перебираем каждую треню из этого списка
-    for workout in recent:
-        #pop достает значение по ключу и удаляет этот ключ
-        #айди нужен для поиска упражнений но показывать его не надо
-        workout_id = workout.pop("id")
-
-        #достаем упражнения из таблицы подходов по айди трени
-        #GROUP BY объединяет одинаковые упражнения
-        #чтобы упражнение не повторялось из-за нескольких подходов
-        #MIN(id) находит айди первого подхода каждого упражнения
-        #ORDER BY сохраняет порядок выполнения упражнений
-        rows = store.all(
-            """SELECT exercise FROM sets WHERE workout_id=?
-               GROUP BY exercise ORDER BY MIN(id)""",
-            (workout_id,)
+        #отправляем сообщение с готовыми кнопками
+        await message.answer(
+            screen(
+                "✉️ Пригласи друга",
+                "Нажми «Отправить другу», выбери чат и отправь приглашение.",
+                "<i>Ссылку может принять один человек.</i>\nПосле отправки нажми «Готово»."
+            ),
+            reply_markup=markup
         )
 
-        #создаем пустой список для упражнений
-        exercises = []
+        return
 
-        #перебираем все найденные упражнения
-        for row in rows:
-            #append добавляет название упражнения в список
-            exercises.append(row["exercise"])
+    #если чел принял приглашение
+    if kind == "accept":
 
-        #создаем новый ключ exercises в словаре трени
-        #записываем туда список упражнений
-        workout["exercises"] = exercises
+        #достаем код приглашения из команды
+        token = parts[2]
 
-    #вызываем функцию которая считает дни посещения зала
-    days = gym_days(store, other_id, week)
+        #добавляем челов в друзья через core
+        friends.accept(store, uid, token)
 
-    #возвращаем два значения
-    #колво дней в зале и список последних тренек
-    return days, recent
+        await message.answer("🤝 Теперь вы друзья.")
+        return
+
+    #достаем число из третьей части команды
+    #это может быть номер страницы или айди друга
+    number = int(parts[2])
+
+    #чекаем допустимые пределы числа
+    #** это возведение в степень
+    if not 0 <= number < 2**63:
+        raise ValueError("Кнопка устарела. Вернись в меню.")
+
+    #если чел хочет открыть список друзей
+    if kind == "list":
+        await show_friends(store, message, uid, number)
+
+    #если чел хочет удалить друга
+    elif kind == "remove":
+
+        #удаляем друга через внутреннюю логику
+        friends.remove(store, uid, number)
+
+        #снова показываем список друзей
+        await show_friends(store, message, uid)
+
+    #если чел хочет посмотреть дневник друга
+    elif kind == "view":
+
+        #получаем колво дней в зале и последние трени
+        days, workouts = friends.progress(store, uid, number)
+
+        #достаем имя друга из бд
+        person = store.one(
+            "SELECT name FROM users WHERE id=?",
+            (number,)
+        )
+
+        name = escape(person["name"])
+
+        #создаем список строк будущего сообщения
+        lines = [
+            f"<b>📒 Дневник · {name}</b>\n",
+            f"🏋️ Дней в зале с понедельника: <b>{days}</b>",
+            "\n<b>Последние тренировки</b>"
+        ]
+
+        #переводим названия мест на русский
+        places = {
+            "gym": "зал",
+            "home": "дома",
+            None: "место не указано"
+        }
+
+        #запоминаем есть ли треня без указанного места
+        unknown_place = False
+
+        #перебираем последние трени друга
+        for workout in workouts:
+
+            #переводим текст из бд обратно в дату
+            day = date.fromisoformat(workout["local_day"])
+
+            #делаем привычный формат даты день месяц год
+            day = day.strftime("%d.%m.%Y")
+
+            #достаем место проведения трени
+            location = workout["location"]
+
+            #если места нет запоминаем это
+            if location is None:
+                unknown_place = True
+
+            #get достает значение из словаря
+            #если ключа нет вернет второй аргумент
+            place = places.get(location, "место не указано")
+
+            #сюда складываем названия упражнений
+            names = []
+
+            #перебираем айди упражнений из трени
+            for key in workout["exercises"]:
+
+                #ищем упражнение в каталоге
+                exercise = content.exercises.get(key, {})
+
+                #достаем название упражнения
+                exercise_name = exercise.get(
+                    "name",
+                    "Упражнение из архива"
+                )
+
+                #защищаем разметку сообщения
+                exercise_name = escape(exercise_name)
+
+                names.append(exercise_name)
+
+            #сюда складываем строки с упражнениями
+            exercise_lines = []
+
+            for exercise_name in names:
+                exercise_lines.append("• " + exercise_name)
+
+            #join соединяет строки через перенос строки
+            exercise_text = "\n".join(exercise_lines)
+
+            #собираем информацию об одной трене
+            workout_text = (
+                f"\n<b>{day}</b> · {place}\n"
+                + exercise_text
+            )
+
+            #добавляем треню в общее сообщение
+            lines.append(workout_text)
+
+        #если законченных тренек нет
+        if not workouts:
+            lines.append("Завершённых тренировок пока нет.")
+
+        #если были трени без указанного места
+        if unknown_place:
+            lines.append(
+                "Занятия без указанного места не входят в счётчик зала."
+            )
+
+        #создаем кнопки для действий с другом
+        rows = [
+            [("Совместная цель", f"goal:open:{number}")],
+            [("Удалить из друзей", f"friend:remove:{number}")],
+            [("← Друзья", "friend:list:0")]
+        ]
+
+        #объединяем все строки в одно сообщение
+        text = "\n".join(lines)
+
+        #отправляем дневник друга
+        await message.answer(
+            text,
+            reply_markup=keyboard(rows)
+        )
+
+    #если получили неизвестную команду
+    else:
+        raise ValueError("Кнопка устарела. Открой /menu.")
