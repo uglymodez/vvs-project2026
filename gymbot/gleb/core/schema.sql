@@ -27,6 +27,15 @@ CREATE TABLE IF NOT EXISTS users (
     weekdays TEXT NOT NULL,
     reminder_time TEXT NOT NULL DEFAULT '18:00',
     reminders INTEGER NOT NULL DEFAULT 1,
+
+    --очки человека
+    points INTEGER NOT NULL DEFAULT 0,
+
+    --колво заморозок
+    freezes INTEGER NOT NULL DEFAULT 1,
+
+    --когда чел зарегался
+    created_at TEXT NOT NULL
 );
 
 
