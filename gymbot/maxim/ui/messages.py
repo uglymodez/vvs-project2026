@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import re
 from html import escape
+from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from aiogram.filters import CommandObject
 from aiogram.fsm.context import FSMContext
 from aiogram.types import (
+    FSInputFile,
     Message,
 )
 
@@ -46,7 +48,10 @@ async def start(message: Message, state: FSMContext, command: CommandObject, sto
         await menu(store, content, message, uid, state)
     else:
         text = "👋 GymBro Bot. Заполни анкету, чтобы получить тренировку."
-        await message.answer(text)
+        await message.answer_photo(
+            FSInputFile(Path(__file__).resolve().parents[2] / "robert" / "assets" / "gymbro-bot-welcome.jpg"),
+            caption=text,
+        )
         await onboarding_question(content, message, state, "sex")
 
 
