@@ -1,191 +1,309 @@
-#библиотеки для работы с датой и временем
-from datetime import datetime, time, timedelta, timezone
+from datetime import date, timedelta  #для работы с датами
+from html import escape  #защищаем разметку сообщений
 
-#берем проверку дружбы из предыдущего файла
-from .friends import require_friends
+#ошибки при работе с телеграмом
+from aiogram.exceptions import TelegramAPIError
 
-#функции для нахождения начала недели и текущего времени
-from .store import monday, utcnow
+#берем внутреннюю логику друзей и общих целей
+from gymbot.gleb.core import friends, goals
+
+#берем готовые функции для интерфейса
+from gymbot.maxim.ui.common import keyboard, screen
 
 
-#чекаем есть ли у друзей общая цель
+#делаем красивое отображение периода действия цели
+def period(goal):
+
+    #переводим строку из бд обратно в дату
+    start = date.fromisoformat(goal["week_start"])
+
+    #прибавляем 6 дней к понедельнику получаем воскресенье
+    end = start + timedelta(days=6)
+
+    #оставляем только день и месяц
+    start_text = start.strftime("%d.%m")
+    end_text = end.strftime("%d.%m")
+
+    #возвращаем период типа 07.12–13.12
+    return start_text + "–" + end_text
+
+
+#считаем прогресс двух друзей
+def score(store, goal):
+
+    #сколько дней каждый чел должен сходить в зал
+    target = goal["target"]
+
+    #сюда складываем результаты челов
+    lines = []
+
+    #колво челов которые выполнили цель
+    completed = 0
+
+    #создаем список айди двух друзей
+    members = [goal["first_id"], goal["second_id"]]
+
+    #перебираем обоих челов
+    for member in members:
+
+        #считаем сколько дней чел ходил в зал
+        days = friends.gym_days(
+            store, member, goal["week_start"]
+        )
+
+        #достаем имя чела из бд
+        user = store.user(member)
+        name = escape(user["name"])
+
+        #min берет меньшее из двух чисел
+        #чтобы вместо 4/3 показывать 3/3
+        result = min(days, target)
+
+        #добавляем результат чела в список
+        lines.append(f"{name} {result}/{target}")
+
+        #если чел выполнил цель увеличиваем счетчик
+        if days >= target:
+            completed += 1
+
+    #если оба чела выполнили цель
+    if completed == 2:
+        lines.append("✅ Цель выполнена!")
+
+    #соединяем результаты в одну строку
+    #например Глеб 2/3 · Максим 3/3
+    return " · ".join(lines)
+
+
+#создаем сообщение с предложением общей цели
+def invitation(store, goal):
+
+    #достаем айди чела который предложил цель
+    sender = goal["sender"]
+
+    #достаем его данные
+    user = store.user(sender)
+    name = escape(user["name"])
+
+    #получаем период действия цели
+    dates = period(goal)
+
+    #колво посещений зала и айди цели
+    target = goal["target"]
+    goal_id = goal["id"]
+
+    #создаем текст предложения
+    text = screen(
+        "🤝 Совместная цель",
+        f"{name} предлагает совместную цель на <b>{dates}</b>.",
+        f"🎯 Дней в зале для каждого: <b>{target}</b>",
+        "<i>Учитываются завершённые тренировки с понедельника.</i>"
+    )
+
+    #создаем кнопки принятия и отклонения цели
+    rows = [
+        [
+            ("Принять цель", f"goal:accept:{goal_id}"),
+            ("Отклонить", f"goal:decline:{goal_id}")
+        ]
+    ]
+
+    #возвращаем текст сообщения и кнопки
+    return text, rows
+
+
+#показываем экран совместной цели
 #uid это наш айди, other это айди друга
-def current(store, uid, other):
-    #чекаем дружбу и получаем отсортированные айди
-    pair = require_friends(store, uid, other)
+#notice это дополнительное сообщение
+async def show_goal(store, message, uid, other, notice=""):
 
-    #достаем айди двух челов из списка
-    first = pair[0]
-    second = pair[1]
+    #чекаем есть ли у челов общая цель
+    goal = goals.current(store, uid, other)
 
-    #текущее время для проверки срока действия цели
-    now = utcnow()
+    #достаем имя друга
+    user = store.user(other)
+    name = escape(user["name"])
 
-    #ищем общую цель этих двух челов
-    #expires_at это время когда цель перестанет действовать
-    #берем только цели срок которых еще не закончился
-    goal = store.one(
-        """SELECT * FROM shared_goals
-           WHERE first_id=? AND second_id=? AND expires_at>?""",
-        (first, second, now)
+    #если общей цели пока нет
+    if not goal:
+
+        #предлагаем челу создать цель
+        text = screen(
+            "🤝 Совместная цель",
+            f"Твой напарник: <b>{name}</b>",
+            "Сколько разных дней на этой неделе каждый из вас сходит в зал?"
+        )
+
+        #создаем кнопки выбора колва дней
+        buttons = []
+
+        #можно выбрать 1 2 или 3 дня
+        for number in (1, 2, 3):
+
+            #текст который будет написан на кнопке
+            button_text = str(number)
+
+            #команда которую получит бот
+            action = f"goal:set:{other}:{number}"
+
+            buttons.append((button_text, action))
+
+        #все три кнопки будут в одном ряду
+        rows = [buttons]
+
+    #если цель уже приняли
+    elif goal["accepted"]:
+
+        #получаем период и прогресс челов
+        dates = period(goal)
+        result = score(store, goal)
+
+        #показываем текущий прогресс
+        text = screen(
+            "🤝 Совместная цель",
+            f"<b>{dates}</b>",
+            result
+        )
+
+        #кнопка для обновления прогресса
+        rows = [
+            [("Обновить счёт", f"goal:open:{other}")]
+        ]
+
+    #если мы сами предложили цель но друг еще не ответил
+    elif uid == goal["sender"]:
+
+        dates = period(goal)
+        target = goal["target"]
+
+        text = screen(
+            "⏳ Предложение отправлено",
+            f"Цель с <b>{name}</b> на {dates}.",
+            f"Дней в зале для каждого: <b>{target}</b>. Ждём ответа."
+        )
+
+        #можно проверить ответ друга
+        rows = [
+            [("Проверить ответ", f"goal:open:{other}")]
+        ]
+
+    #если друг предложил нам цель
+    else:
+
+        #получаем сообщение и кнопки принятия цели
+        text, rows = invitation(store, goal)
+
+    #добавляем кнопку возврата в дневник друга
+    rows.append(
+        [("← Дневник друга", f"friend:view:{other}")]
     )
 
-    #возвращаем цель или None если ее нет
-    return goal
+    #если есть дополнительное сообщение добавляем его сверху
+    if notice:
+        text = notice + "\n\n" + text
+
+    #отправляем сообщение вместе с кнопками
+    await message.answer(
+        text,
+        reply_markup=keyboard(rows)
+    )
 
 
-#предлагаем другу общую цель
-#target это колво посещений зала
-def propose(store, uid, other, target):
-    #можно выбрать от одной до трех тренек
-    if target not in (1, 2, 3):
-        raise ValueError("Выбери от одного до трёх посещений.")
+#обрабатываем нажатия кнопок в разделе общих целей
+async def goal_action(store, message, uid, action):
 
-    #если что-то пойдет не так отменяем изменения в бд
-    with store.transaction():
+    #разбиваем команду по двоеточиям
+    #например goal:set:123:3
+    parts = action.split(":")
 
-        #чекаем есть ли у этой пары уже цель
-        existing = current(store, uid, other)
+    #достаем тип действия
+    kind = parts[1]
 
-        #если цель есть вторую создавать нельзя
-        if existing:
-            raise ValueError("У вашей пары уже есть цель на эту неделю. Открой её в дневнике друга.")
+    #для создания цели должно быть 4 части команды
+    #для остальных действий 3
+    if kind == "set":
+        expected = 4
+    else:
+        expected = 3
 
-        #сортируем айди двух челов
-        pair = sorted((uid, other))
+    #чекаем колво частей команды
+    if len(parts) != expected:
+        raise ValueError("Кнопка устарела. Открой раздел «Друзья».")
 
-        first = pair[0]
-        second = pair[1]
+    #isascii чекает что символы входят в ASCII
+    #isdecimal чекает что строка состоит из десятичных цифр
+    #вместе они не дают передать посторонние символы
+    if not parts[2].isascii() or not parts[2].isdecimal():
+        raise ValueError("Кнопка устарела. Открой раздел «Друзья».")
 
-        #получаем местное время чела
-        local = store.local_now(uid)
+    #переводим третью часть команды в целое число
+    #это айди друга или айди цели
+    number = int(parts[2])
 
-        #получаем только дату без времени
-        day = local.date()
+    #чекаем допустимые пределы айди
+    if not 0 < number < 2**63:
+        raise ValueError("Кнопка устарела. Открой раздел «Друзья».")
 
-        #находим понедельник этой недели
-        week = monday(day)
+    #если чел хочет открыть общую цель
+    if kind == "open":
 
-        #прибавляем 7 дней получаем следующий понедельник
-        next_week = week + timedelta(days=7)
+        await show_goal(store, message, uid, number)
 
-        #combine соединяет дату и время
-        #time.min это самое начало дня 00:00
-        #tzinfo это часовой пояс чела
-        end = datetime.combine(
-            next_week,
-            time.min,
-            tzinfo=local.tzinfo
-        )
+    #если чел хочет создать общую цель
+    elif kind == "set":
 
-        #переводим время окончания цели в UTC
-        end_utc = end.astimezone(timezone.utc)
+        #четвертая часть команды это колво дней
+        target = int(parts[3])
 
-        #переводим даты в строки для хранения в бд
-        week_text = week.isoformat()
-        end_text = end_utc.isoformat()
+        #создаем цель через core/goals.py
+        goal = goals.propose(store, uid, number, target)
 
-        #удаляем старую цель если срок ее уже закончился
-        #чтобы старая запись не мешала создать новую
-        store.db.execute(
-            """DELETE FROM shared_goals
-               WHERE first_id=? AND second_id=?""",
-            (first, second)
-        )
+        #получаем текст и кнопки предложения
+        text, rows = invitation(store, goal)
 
-        #создаем новую запись в таблице общих целей
-        #sender это айди чела который предложил цель
-        #week_start начало недели
-        #expires_at время окончания цели
-        #target сколько дней нужно сходить в зал
-        cursor = store.db.execute(
-            """INSERT INTO shared_goals
-               (first_id, second_id, sender,
-                week_start, expires_at, target)
-               VALUES(?,?,?,?,?,?)""",
-            (first, second, uid, week_text, end_text, target)
-        )
+        #пытаемся отправить предложение другу
+        try:
 
-        #lastrowid это айди только что созданной записи
-        goal_id = cursor.lastrowid
-
-        #достаем данные новой цели по ее айди
-        goal = store.one(
-            "SELECT * FROM shared_goals WHERE id=?",
-            (goal_id,)
-        )
-
-        return goal
-
-
-#принимаем или отклоняем предложение друга
-#goal_id это айди цели
-#accept это True если приняли и False если отклонили
-def respond(store, uid, goal_id, accept):
-
-    with store.transaction():
-
-        #текущее время для проверки срока цели
-        now = utcnow()
-
-        #ищем цель по ее айди
-        #IN чекает входит ли чел в эту пару друзей
-        #sender!=? не дает челу принять свое предложение
-        #accepted=0 значит цель еще не приняли
-        #expires_at>? значит срок цели еще не закончился
-        goal = store.one(
-            """SELECT * FROM shared_goals
-               WHERE id=?
-               AND ? IN (first_id, second_id)
-               AND sender!=?
-               AND accepted=0
-               AND expires_at>?""",
-            (goal_id, uid, uid, now)
-        )
-
-        #если подходящая цель не найдена выдаем ошибку
-        if not goal:
-            raise ValueError("Предложение уже закрыто или адресовано другому человеку.")
-
-        #если чел принял цель
-        if accept:
-
-            #меняем значение accepted с 0 на 1
-            store.db.execute(
-                "UPDATE shared_goals SET accepted=1 WHERE id=?",
-                (goal_id,)
+            #send_message отправляет сообщение по айди чела
+            await message.bot.send_message(
+                number,
+                text,
+                reply_markup=keyboard(rows)
             )
 
-        #если чел отклонил цель
+            notice = "Бот отправил предложение другу."
+
+        #если телеграм не смог доставить сообщение
+        except TelegramAPIError:
+
+            notice = (
+                "Уведомление доставить не удалось. "
+                "Друг может принять цель в твоём дневнике."
+            )
+
+        #показываем создателю состояние цели
+        await show_goal(store, message, uid, number, notice)
+
+    #если чел принимает или отклоняет цель
+    elif kind in ("accept", "decline"):
+
+        #определяем какое действие выбрал чел
+        if kind == "accept":
+            accepted = True
+            notice = "Вы приняли цель!"
         else:
+            accepted = False
+            notice = "Предложение отклонено."
 
-            #удаляем ее из бд
-            store.db.execute(
-                "DELETE FROM shared_goals WHERE id=?",
-                (goal_id,)
-            )
+        #передаем решение во внутреннюю логику
+        #получаем айди чела который предложил цель
+        other = goals.respond(
+            store, uid, number, accept=accepted
+        )
 
-        #возвращаем айди чела который предложил цель
-        return goal["sender"]
+        #показываем обновленный экран цели
+        await show_goal(store, message, uid, other, notice)
 
-
-#достаем все активные общие цели чела
-def active_for(store, uid):
-
-    now = utcnow()
-
-    #ищем цели в которых участвует чел
-    #берем только принятые цели
-    #чекаем что срок их действия еще не закончился
-    #ORDER BY id сортирует цели по айди
-    goals = store.all(
-        """SELECT * FROM shared_goals
-           WHERE ? IN (first_id, second_id)
-           AND accepted=1
-           AND expires_at>?
-           ORDER BY id""",
-        (uid, now)
-    )
-
-    #возвращаем список активных целей
-    return goals
+    #если команда неизвестная
+    else:
+        raise ValueError("Кнопка устарела. Открой раздел «Друзья».")
