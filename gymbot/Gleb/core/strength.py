@@ -1,28 +1,38 @@
 import math
 
+# чекаем группы мышц
 GROUPS = ("chest", "back", "legs", "shoulders", "arms")
-RANKS = ("Новичок", "Бронза", "Серебро", "Золото", "Платина", "Алмаз")
 
 
-def estimate_1rm(weight: float, reps: int, formula: str = "epley") -> float:
-    if not math.isfinite(weight) or not 0 < weight <= 1000:
-        raise ValueError("Вес должен быть от 0 до 1000 кг (не включая 0)")
-    if type(reps) is not int or not 1 <= reps <= 12:
-        raise ValueError("Для оценки 1RM нужно от 1 до 12 повторений")
-    if formula not in {"epley", "brzycki"}:
+#расчет 1рм
+def estimate_1rm(weight, reps, formula="epley"):
+
+    #корректность числа проверка
+    if not math.isfinite(weight):
+        raise ValueError("Некорректный вес")
+
+    #нормальный ли вводит вес
+    if weight <= 0 or weight > 1000:
+        raise ValueError("Недопустимый вес")
+
+    #число повторений целое
+    if type(reps) != int:
+        raise ValueError("Введите целое число")
+
+    #допустимое число повторений
+    if reps < 1 or reps > 12:
+        raise ValueError("Введите от 1 до 12 повторений")
+
+    if formula != "epley" and formula != "brzycki":
         raise ValueError("Неизвестная формула")
+
+    #один повтор - 1рм уже есть типо макс вес
     if reps == 1:
         return weight
+
+    #Эпли
     if formula == "epley":
         return weight * (1 + reps / 30)
+
+    #Бжицки
     return weight * 36 / (37 - reps)
-
-
-def rank_for(ratio: float, thresholds: list[float]) -> int:
-    if len(thresholds) != 5 or thresholds != sorted(set(thresholds)):
-        raise ValueError("Нужны 5 возрастающих порогов")
-    rank = 0
-    for threshold in thresholds:
-        if ratio >= threshold:
-            rank += 1
-    return rank
