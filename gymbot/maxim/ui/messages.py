@@ -22,7 +22,7 @@ from .navigation import delete_screen, help_screen, menu, settings
 from .onboarding import onboarding_question
 
 
-async def start(message: Message, state: FSMContext, command: CommandObject, store, content):
+async def start(message: Message, state: FSMContext, command: CommandObject, store, content): # обрабатываем /start
     uid = message.from_user.id # берем tg id
     await state.clear()
     payload = command.args or ""
@@ -55,7 +55,7 @@ async def start(message: Message, state: FSMContext, command: CommandObject, sto
         await onboarding_question(content, message, state, "sex")
 
 
-async def commands(message: Message, state: FSMContext, command: CommandObject, store, content):
+async def commands(message: Message, state: FSMContext, command: CommandObject, store, content): # инфа о данных в настройках или меню
     uid = message.from_user.id
     if command.command == "privacy": # command - объект aiogram .command - поле внутри объекта
         await message.answer(
@@ -79,7 +79,7 @@ async def commands(message: Message, state: FSMContext, command: CommandObject, 
         await delete_screen(message, state)
 
 
-async def text_input(message: Message, state: FSMContext, store, content):
+async def text_input(message, state, store, content): # по состоянию потока выбирает, как обрабатыывать сообщение в зависимости от потока
     uid = message.from_user.id
     text = message.text or ""
     current = await state.get_state()

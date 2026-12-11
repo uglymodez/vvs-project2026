@@ -226,7 +226,7 @@ async def callback(query, state, store, content): # обработчик наж�
             await message.delete() # удаляем старое сообщение
 
 
-def toggle_choice(choices, value): # функция для меню где что-то отмечаем
+def toggle_choice(choices, value): # функция для меню где что-то отмечаем, обновляет это меню
     copy = list(choices) # копируем список для безопасности
     if value in copy: # соответственно если номер кнопки есть в списке удаляем его, если нет то добавляем
         copy.remove(value)
@@ -235,7 +235,7 @@ def toggle_choice(choices, value): # функция для меню где чт�
     return sorted(copy)
 
 
-async def open_menu_page(store, content, message, uid, state, action):#открываем то, что запросили
+async def open_menu_page(store, content, message, uid, state, action):#открываем нужный экран по нажатию
     await state.clear()
     check = action.removeprefix("nav:") # смотрим, что попросили открыть
     if check == "menu":
@@ -329,7 +329,7 @@ async def open_menu_page(store, content, message, uid, state, action):#откр�
         raise ValueError("Кнопка устарела. Открой /menu.")
 
 
-async def open_setting(store, message, uid, state, action):
+async def open_setting(store, message, uid, state, action): # открываем настройки для изменения данных
     user = store.user(uid) # берем данные чела из скбюл
     field = action.removeprefix("settings:") # понимаем какую секцию брать
     await state.clear()

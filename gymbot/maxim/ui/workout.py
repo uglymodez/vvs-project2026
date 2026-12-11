@@ -10,7 +10,7 @@ from gymbot.robert.content import EXPERIENCE_NAMES, GROUP_NAMES, WORKOUT_UNITS
 from .common import POINTS_PER_WORKOUT, home_button, keyboard, plan, rank_text, screen
 
 
-async def training(store, content, message, uid, state):
+async def training(store, content, message, uid, state): # показывае план с упражнениями и кнопками
     await state.clear()
 
     user = store.user(uid)
@@ -99,7 +99,7 @@ async def training(store, content, message, uid, state):
     await message.answer(text, reply_markup=markup)
 
 
-async def finish(store, content, message, uid, state):
+async def finish(store, content, message, uid, state): # закрывает открытую тренировку , считает очки
     active = store.active(uid)
     if not active:
         raise ValueError("Нет активной тренировки.")
@@ -129,7 +129,7 @@ async def finish(store, content, message, uid, state):
     await summary_screen(store, content, message, uid, summary, intro=intro)
 
 
-async def summary_screen(store, content, message, uid, summary, intro=()):
+async def summary_screen(store, content, message, uid, summary, intro=()): # подводим итог треировке
     if summary is None:
         text = "Здесь появится итог первой завершённой тренировки."
 
@@ -174,7 +174,7 @@ async def summary_screen(store, content, message, uid, summary, intro=()):
         previous = result["previous"] # берем данные с предыдущего занятия
 
         if previous:
-            previous_day = previous["day"]
+            last_day = previous["day"]
             before = int(previous[metric])
             izm = int(result["change"])
 
@@ -183,11 +183,11 @@ async def summary_screen(store, content, message, uid, summary, intro=()):
                 change_text = "+" + change_text
 
             itog = (
-                f"прошлый раз ({previous_day}) {before} → "
-                f"сейчас <b>{current} {unit}</b> ({change_text})"
+                f"прошлый раз ({last_day}) {before} → "
+                f"сейчас {current} {unit} ({change_text})"
             )
         else:
-            itog = f"сейчас <b>{current} {unit}</b> · пока без сравнения"
+            itog = f"сейчас {current} {unit} · пока без сравнения"
 
         lines.append(itog)
 

@@ -9,7 +9,7 @@ from gymbot.gleb.core.restrictions import exercise_available
 from .common import Flow, home_button, keyboard, numeric, plan, screen
 
 
-def parse_set(text, uses_weight):
+def parse_set(text, uses_weight): # разбираем ввод подхода из строки
     parts = re.split(r"\s*[xх×*]\s*|\s+", text.strip().lower()) # переводим полученное сообщение в формат ["60", "10"]
     if len(parts) == 1 and not uses_weight: # случай если работаем с собственным весом просто вводим число повторений
         parts = ["0", parts[0]]
@@ -34,7 +34,7 @@ def parse_set(text, uses_weight):
     return weight, reps
 
 
-async def fast_action(store, content, message, uid, state, action):
+async def fast_action(store, content, message, uid, state, action):# открываем возможность записи упражнения
     if action.startswith("repeat:"):
         data = await state.get_data() # получаем последние данные из диалога
         current = await state.get_state()
@@ -46,12 +46,14 @@ async def fast_action(store, content, message, uid, state, action):
             raise ValueError("Сначала введи первый подход.")
         await save_fast(store, content, message, uid, state, data["last_weight"], data["last_reps"])
         return
+
     key = action.split(":", 1)[1] #
     ex = content.exercises[key]
     user = store.user(uid)
     if not exercise_available(ex, user["location"], user["pain"]): # проверяем доступно ли приложение (3 аргумента должны быть тру)
         raise ValueError("Упражнение недоступно с учётом места и ограничений.")
     workout = store.active(uid) # проверяем есть ли запущенная тренировка
+
     if not workout:
         workout_plan = plan(store, content, uid)
         program_key = workout_plan[0]
@@ -59,6 +61,7 @@ async def fast_action(store, content, message, uid, state, action):
     last = store.one(
         "SELECT weight,reps FROM sets WHERE user_id=? AND exercise=? ORDER BY id DESC LIMIT 1", (uid, key)
     ) # ищем прошлый результат для кнопки повторить
+
     token = secrets.token_hex(12) # создаем случайный код для кнопки повторить, чтобы бот понимал, актально ли нажатие
     await state.set_state(Flow.quick_set) # бот переходит в режим записи подхода
     await state.set_data( # сохраняем словарь во временных данных диалога, на случай нажатия кнопки повторить
@@ -109,7 +112,7 @@ async def fast_action(store, content, message, uid, state, action):
     await message.answer(text, reply_markup=markup)
 
 
-async def fast_input(store, content, message, uid, state, text):
+async def fast_input(store, content, message, uid, state, text):# передаем данные с записанного подхода
     data = await state.get_data()
     values = parse_set(text, content.exercises[data["exercise"]]["uses_weight"]) # ищет упражнение в каталоге, сохраняет повторы вес
     weight = values[0]
@@ -119,7 +122,7 @@ async def fast_input(store, content, message, uid, state, text):
     )
 
 
-async def save_fast(store, content, message, uid, state, weight, reps, submission_key=None):
+async def save_fast(store, content, message, uid, state, weight, reps, submission_key=None): # записываем тренировку и поход в БД
     data = await state.get_data()
     workout = store.active(uid) # ищем открытую тренировку
     if not workout or workout["id"] != data["workout_id"]:

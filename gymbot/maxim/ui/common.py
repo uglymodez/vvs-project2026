@@ -13,42 +13,61 @@ from gymbot.gleb.core import select_program
 
 WEEKDAYS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
 
+# функция форматирования текста
+def screen(title, *blocks): # *blocks - собирааем все строки после title в кортеж
+    safe_title = title
+    parts = [safe_title]
 
-def screen(title, *blocks):
-    """Заголовок экранируется; блоки содержат готовую разметку Telegram HTML."""
-    return "\n\n".join([f"<b>{escape(title)}</b>", *(block.strip() for block in blocks if block)])
+    for i in blocks:
+        if not i:
+            continue
 
+        clean_block = i.strip()
+        parts.append(clean_block)
 
+    text = "\n\n".join(parts)
+    return text
+
+#Группа состояний потока aiogram
 class Flow(StatesGroup):
-    onboarding = State()
-    pain = State()
-    quick_set = State()
-    setting = State()
-    today = State()
-    exercise_goal = State()
-    leaderboard_nick = State()
-    leaderboard_weight = State()
-    leaderboard_confirm = State()
+    onboarding = State() # анкета
+    pain = State() # отмечаем зоны боли
+    quick_set = State() # ожидание веса и повторов
+    setting = State() # меняем настройки
+    today = State() # случайная тренировка
+    exercise_goal = State() # данные личной цели
+    leaderboard_nick = State() # ник для рейтинга
+    leaderboard_weight = State() # вес для рейтинга
+    leaderboard_confirm = State() # подтверждаем результат
 
 
-def keyboard(rows):
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
-            [InlineKeyboardButton(text=text, callback_data=data) for text, data in row] for row in rows
-        ]
-    )
+def keyboard(rows): #  из полученных рядов, создаем кнопки
+    knopki = []
+
+    for row in rows:
+        imena = []
+
+        for text, data in row: # читаем что в каждом элементе списка и смотрим на эти поля
+            button = InlineKeyboardButton(text=text, callback_data=data) # callback_data - что возвращаем при нажатии на кнопку
+            imena.append(button)
+
+        knopki.append(imena)
+
+    markup = InlineKeyboardMarkup(inline_keyboard=knopki)
+    return markup
 
 
-def home_button():
-    return [("← Меню", "nav:menu")]
+def home_button(): # функция быстрого добавления кнопки меню
+    button = ("← Меню", "nav:menu")
+    row = [button]
+    return row
 
-
-def numeric(text, low, high):
+def numeric(text, low, high): # функция для приведения данных к необходимому виду
     try:
         value = float(text.strip().replace(",", "."))
     except (ValueError, AttributeError):
         raise ValueError(f"Введи число от {low} до {high}.") from None
-    if not math.isfinite(value) or not low <= value <= high:
+    if not (low <= value <= high):
         raise ValueError(f"Нужно число от {low} до {high}.")
     return value
 
@@ -57,21 +76,35 @@ POINTS_PER_WORKOUT = 10
 POINTS_PER_RANK = 100
 
 
-def rank_text(completed):
+def rank_text(completed): # просто считаем количество тренировок и систему рангов
     points = completed * POINTS_PER_WORKOUT
     return f"⭐ Ранг {1 + points // POINTS_PER_RANK} · {points} очков"
 
 
-def plan(store, content, uid, program_key=None):
+def plan(store, content, uid, program_key=None): #из кода переданнйо программы или тренировки с учетом ограничений выдает, что делать
     user = store.user(uid)
     active = store.active(uid)
+
     key = program_key
-    if active and not key:
+    if active and not key: # если тренировка активна и у нее нет кода
         key = active["program"]
-    if key not in content.programs:
-        key = "A" if store.completed_count(uid) % 2 == 0 else "B"
-    program = content.adapt(content.programs[key], user)
-    selection = select_program(program, content.exercises, user["location"], set(user["pain"]))
-    exercises = selection[0]
-    skipped = selection[1]
+
+    if key not in content.programs: # если тренировка неактивна и нет ключа чередуем тренировки с ключами А и В по очереди
+        completed = store.completed_count(uid)
+        if completed % 2 == 0:
+            key = "A"
+        else:
+            key = "B"
+
+    basa = content.programs[key]
+    program = content.adapt(basa, user) # подстраиваем программу по выбранному коду .adapt() у Роберта, метод в зависимости от уровня нагрузки подстраивает программу
+
+    catalog = content.exercises
+    mesto = user["location"]
+    pain = set(user["pain"]) # превращаем список в омножество ( для удобства проверки)
+
+    prog_tren = select_program(program, catalog, mesto, pain) # подбирает упражнения
+    exercises = prog_tren[0]
+    skipped = prog_tren[1]
+
     return key, program, exercises, skipped
