@@ -4,8 +4,6 @@ import asyncio
 import contextlib
 
 from aiogram import Bot, Dispatcher, F, Router
-from aiogram.client.default import DefaultBotProperties
-from aiogram.enums import ParseMode
 from aiogram.filters import Command, CommandStart
 from aiogram.fsm.storage.memory import MemoryStorage, SimpleEventIsolation
 from aiogram.types import (
@@ -20,56 +18,63 @@ from gymbot.maxim.ui.messages import commands, start, text_input
 from gymbot.robert.content import Content
 
 
-def create_dispatcher(store: Store, content: Content) -> Dispatcher:
-    router = Router()
-    router.message.filter(F.chat.type == "private")
-    router.callback_query.filter(F.message.chat.type == "private")
+def create_dispatcher(store: Store, content: Content) -> Dispatcher: # какая функция что обрабатывает событие
+    router = Router() # для регистрации нажатий
+
+    storage = MemoryStorage() # хранимм текущий шаг
+    poryadok = SimpleEventIsolation()
+
     dp = Dispatcher(
-        store=store, content=content, storage=MemoryStorage(), events_isolation=SimpleEventIsolation()
+        store=store,
+        content=content,
+        storage=storage,
+        events_isolation=poryadok,
     )
-    dp.include_router(router)
+
+    dp.include_router(router) # подключаем роутер к диспетчеру
 
     router.message.register(start, CommandStart())
     router.message.register(commands, Command("menu", "help", "privacy", "delete", "cancel"))
-    router.callback_query.register(callback)
+    router.callback_query.register(callback) # нажатие кнопки с callback_data отправляет в callback()
     router.message.register(text_input)
     return dp
 
 
 async def run(config: Config):
-    content, store = Content(), Store(config.database)
-    # Explicit proxy respects cloud/hosting network configuration; aiohttp does not read it by default.
-    import os
 
-    from aiogram.client.session.aiohttp import AiohttpSession
+    content = Content()
+    store = Store(config.database)
 
-    proxy = os.getenv("HTTPS_PROXY") or os.getenv("https_proxy")
-    session = AiohttpSession(proxy=proxy) if proxy else AiohttpSession()
-    bot = Bot(config.token, session=session, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
+    bot = Bot(config.token)
     dp = create_dispatcher(store, content)
+
+
+    commands = [
+        BotCommand(command="start", description="Начать"),
+        BotCommand(command="menu", description="Главное меню"),
+        BotCommand(command="help", description="Как пользоваться"),
+        BotCommand(command="cancel", description="Выйти из диалога"),
+        BotCommand(command="privacy", description="О данных"),
+        BotCommand(command="delete", description="Удалить профиль"),
+    ]
+
     reminder_task = None
     try:
-        await bot.set_my_commands(
-            [
-                BotCommand(command=key, description=label)
-                for key, label in [
-                    ("start", "Начать"),
-                    ("menu", "Главное меню"),
-                    ("help", "Как пользоваться"),
-                    ("cancel", "Выйти из диалога"),
-                    ("privacy", "О данных"),
-                    ("delete", "Удалить профиль"),
-                ]
-            ]
+        await bot.set_my_commands(commands)
+
+        reminder_task = asyncio.create_task(reminder_loop(bot, store, content)) # проверяем нужно ли отправлять напоминание
+        update_types = dp.resolve_used_update_types()
+
+        await dp.start_polling(
+            bot,
+            allowed_updates=update_types,
+            close_bot_session=False,
         )
-        await bot.delete_webhook(drop_pending_updates=False)
-        reminder_task = asyncio.create_task(reminder_loop(bot, store, content))
-        await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types(), close_bot_session=False)
     finally:
         if reminder_task:
             reminder_task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await reminder_task
-        await dp.storage.close()
+
         await bot.session.close()
         store.close()

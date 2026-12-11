@@ -6,7 +6,6 @@ from gymbot.maxim.config import Config
 
 
 def main():
-    # Avoid request URLs and tokens in logs.
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     logging.getLogger("aiohttp").setLevel(logging.WARNING)
     try:

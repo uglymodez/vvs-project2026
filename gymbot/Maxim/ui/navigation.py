@@ -17,7 +17,7 @@ from .common import (
 )
 
 
-async def menu(store, content, message, uid, state):
+async def menu(store, content, message, uid, state): # показывает меню
     await state.clear()
     text = screen(
         "🏋️ GymBro Bot",
@@ -37,7 +37,7 @@ async def menu(store, content, message, uid, state):
     await message.answer(text, reply_markup=keyboard(rows))
 
 
-async def menu_section(store, message, uid, check):
+async def menu_section(store, message, uid, check): # открывает нужную секцию по ключу
     sections = {
         "workouts": (
             "🏋️ Тренировки",
@@ -86,13 +86,13 @@ async def menu_section(store, message, uid, check):
     description = sections[check][1]
     rows = sections[check][2]
     text = screen(title, description) #объединяем
-    back_row = home_button()
-    all_rows = rows + [back_row]
-    markup = keyboard(all_rows)
+    back = home_button()
+    all = rows + [back]
+    markup = keyboard(all)
     await message.answer(text, reply_markup=markup)
 
 
-async def quickstart(store, message, uid):
+async def quickstart(store, message, uid): # советы с учетом цели профиля
     goal = store.user(uid)["goal"]
     fa = {
         "strength": "Силовая цель: записывай подходы и сравнивай свои результаты.",
@@ -120,7 +120,7 @@ async def quickstart(store, message, uid):
     await message.answer(text, reply_markup=markup)
 
 
-async def settings(store, message, uid):
+async def settings(store, message, uid): # для редактирования данных в настройках
     user = store.user(uid)
 
     weight = user["weight"]
@@ -174,7 +174,7 @@ async def settings(store, message, uid):
     await message.answer(text, reply_markup=markup)
 
 
-async def weekday_screen(message, state):
+async def weekday_screen(message, state): # выбор дней недели
     data = await state.get_data() # какое расписание сейчас
     days = data["weekdays"]
 
@@ -197,7 +197,7 @@ async def weekday_screen(message, state):
     rows.append(back_row)
 
     title = "🗓 Дни тренировок"
-    instruction = "Выбери от <b>1 до 7 дней</b>."
+    instruction = "Выбери от 1 до 7 дней."
     note = "Число выбранных дней станет недельной целью."
     text = screen(title, instruction, note)
 
@@ -205,7 +205,7 @@ async def weekday_screen(message, state):
     await message.answer(text, reply_markup=markup)
 
 
-async def delete_screen(message, state):
+async def delete_screen(message, state): # удаление профиля
     await state.clear()
 
     yes_button = ("Да, удалить", "delete_profile")

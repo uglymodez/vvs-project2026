@@ -13,6 +13,6 @@ class Config:
     def load(cls):
         load_dotenv()
         token = os.getenv("BOT_TOKEN", "").strip()
-        if not token or token == "put_your_botfather_token_here":
-            raise ValueError("Добавь BOT_TOKEN в .env (токен выдаёт @BotFather).")
-        return cls(token, os.getenv("DATABASE_PATH", "data/gymbot.sqlite3"))
+        database = os.getenv("DATABASE_PATH", "data/gymbot.sqlite3")
+        return cls(token, database)
+

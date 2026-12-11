@@ -12,20 +12,27 @@ from .ui.common import screen
 logger = logging.getLogger(__name__)
 
 
-async def send_due(bot, store, content, now=None):
-    for uid, day, kind in store.due_reminders(now or datetime.now(timezone.utc)):
+async def send_due(bot, store, content, now=None): # отправляе  напоиминание
+    if now is None:
+        now = datetime.now(timezone.utc)
+
+    due_reminders = store.due_reminders(now)
+
+    for uid, day, kind in due_reminders:
         user = store.user(uid)
         if not user:
             continue
         if requires_individual_plan(user["pain"]):
             text = screen("🩹 Ограничения нагрузки", INDIVIDUAL_PLAN_NOTICE)
-            label, action = "Проверить ограничения", "nav:pain"
+            label = "Проверить ограничения"
+            action = "nav:pain"
         else:
             text = screen(
                 "🏋️ Время для тренировки" if kind == "reminder" else "👋 Вернёмся к тренировкам?",
                 content.say(kind),
             )
-            label, action = "К тренировке", "nav:train"
+            label = "К тренировке"
+            action = "nav:train"
         button = InlineKeyboardButton(text=label, callback_data=action)
         keyboard = InlineKeyboardMarkup(inline_keyboard=[[button]])
         try:
@@ -40,7 +47,7 @@ async def send_due(bot, store, content, now=None):
             store.mark_delivery(uid, day, kind)
 
 
-async def reminder_loop(bot, store, content):
+async def reminder_loop(bot, store, content):# постоянно проверяем надо ли вызывать send_due
     while True:
         try:
             await send_due(bot, store, content)
